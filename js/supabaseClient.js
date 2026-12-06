@@ -1,0 +1,41 @@
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+// Reemplaza estos dos valores con los de tu proyecto en Supabase -> Project Settings -> API
+export const SUPABASE_URL = 'https://TU-PROYECTO.supabase.co';
+export const SUPABASE_ANON_KEY = 'TU-SUPABASE-ANON-KEY';
+export const STORAGE_BUCKET = 'raffle-assets';
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+export function showToast(message, type = 'success') {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.remove();
+  }, 3800);
+}
+
+export function formatCurrency(value) {
+  return new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0
+  }).format(Number(value) || 0);
+}
+
+export function formatDrawDate(isoDate) {
+  if (!isoDate) return 'Sin fecha';
+  return new Date(isoDate).toLocaleString('es-CO', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
