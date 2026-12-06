@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Rifamatic: administra rifas virtuales, controla pagos y genera posts profesionales en PNG." />
+  <title>Rifamatic — Gestor de Rifas Virtuales</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Notificaciones flotantes -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- VISTA 1: AUTENTICACIÓN -->
+  <main id="auth-view" class="auth-shell">
+    <section class="auth-card">
+      <div class="brand-mark">
+        <span class="brand-icon" aria-hidden="true">🎟️</span>
+        <div>
+          <h1>Rifamatic</h1>
+          <p class="muted">Tu estudio de rifas virtuales</p>
+        </div>
+      </div>
+
+      <h2 id="auth-mode-title">Iniciar sesión</h2>
+
+      <form id="auth-form" class="stack-md" novalidate>
+        <div class="field">
+          <label for="auth-email">Correo electrónico</label>
+          <input id="auth-email" type="email" autocomplete="email" placeholder="organizador@correo.com" required />
+        </div>
+
+        <div class="field">
+          <label for="auth-password">Contraseña</label>
+          <input id="auth-password" type="password" autocomplete="current-password" minlength="6" placeholder="Mínimo 6 caracteres" required />
+        </div>
+
+        <button id="auth-submit-btn" type="submit" class="btn btn-primary btn-full">
+          Entrar al panel
+        </button>
+      </form>
+
+      <p class="auth-switch">
+        <span id="auth-toggle-text">¿Aún no tienes cuenta?</span>
+        <button id="auth-toggle-btn" type="button" class="link-btn">Crear cuenta gratis</button>
+      </p>
+    </section>
+  </main>
+
+  <!-- CONTENEDOR PRIVADO DE LA APLICACIÓN -->
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-back-dashboard" type="button" class="btn btn-ghost hidden">← Mis Rifas</button>
+        <div class="brand-inline">
+          <span aria-hidden="true">🎟️</span>
+          <strong>Rifamatic</strong>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="user-email-badge" class="user-badge"></span>
+        <button id="btn-logout" type="button" class="btn btn-outline btn-sm">Salir</button>
+      </div>
+    </header>
+
+    <!-- VISTA 2: DASHBOARD DE RIFAS -->
+    <section id="dashboard-view" class="container">
+      <div class="section-header">
+        <div>
+          <h2>Mis Rifas</h2>
+          <p class="muted">Administra tus sorteos activos, pagos y piezas gráficas.</p>
+        </div>
+        <button id="btn-new-raffle" type="button" class="btn btn-primary">+ Nueva Rifa</button>
+      </div>
+
+      <div id="raffles-grid" class="raffles-grid"></div>
+
+      <div id="raffles-empty" class="empty-state hidden">
+        <p class="empty-emoji">✨</p>
+        <h3>Aún no has creado ninguna rifa</h3>
+        <p class="muted">Crea tu primera rifa para personalizar la plantilla y comenzar a vender números.</p>
+        <button id="btn-empty-new-raffle" type="button" class="btn btn-primary">Crear mi primera rifa</button>
+      </div>
+    </section>
+
+    <!-- VISTA 3: ESPACIO DE TRABAJO DE UNA RIFA -->
+    <section id="workspace-view" class="container hidden">
+      <div class="workspace-header">
+        <div>
+          <h2 id="workspace-raffle-title">Rifa sin título</h2>
+          <p id="workspace-raffle-subtitle" class="muted"></p>
+        </div>
+        <button id="btn-delete-raffle" type="button" class="btn btn-danger btn-sm">Eliminar rifa</button>
+      </div>
+
+      <!-- Pestañas superiores -->
+      <nav class="tabs" role="tablist" aria-label="Secciones de la rifa">
+        <button type="button" class="tab-btn active" data-tab="design" role="tab" aria-selected="true">🎨 Diseño</button>
+        <button type="button" class="tab-btn" data-tab="tickets" role="tab" aria-selected="false">🔢 Boletas</button>
+        <button type="button" class="tab-btn" data-tab="posts" role="tab" aria-selected="false">🖼️ Posts PNG</button>
+      </nav>
+
+      <!-- PESTAÑA 1: DISEÑO E IDENTIDAD -->
+      <div id="tab-design" class="tab-panel active">
+        <form id="raffle-form" class="design-grid">
+          <div class="card stack-md">
+            <h3>Datos del sorteo</h3>
+
+            <div class="field">
+              <label for="input-title">Nombre de la rifa</label>
+              <input id="input-title" type="text" placeholder="Ej. Rifa de Navidad" required />
+            </div>
+
+            <div class="field">
+              <label for="input-prize-name">Descripción del premio</label>
+              <textarea id="input-prize-name" rows="2" placeholder="Ej. Set completo de amigurumis navideños" required></textarea>
+            </div>
+
+            <div class="two-cols">
+              <div class="field">
+                <label for="input-ticket-price">Valor boleta ($)</label>
+                <input id="input-ticket-price" type="number" min="0" step="100" value="10000" required />
+              </div>
+              <div class="field">
+                <label for="input-total-numbers">Cantidad de boletas</label>
+                <select id="input-total-numbers">
+                  <option value="100" selected>100 (00 al 99 — Centro dinámico)</option>
+                  <option value="50">50 (00 al 49)</option>
+                  <option value="25">25 (00 al 24)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="two-cols">
+              <div class="field">
+                <label for="input-draw-date">Fecha y hora del sorteo</label>
+                <input id="input-draw-date" type="datetime-local" required />
+              </div>
+              <div class="field">
+                <label for="input-lottery-info">Lotería / Regla de juego</label>
+                <input id="input-lottery-info" type="text" placeholder="Ej. Dos últimas cifras Lotería de Boyacá" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="input-payment-info">Medios de pago</label>
+              <textarea id="input-payment-info" rows="2" placeholder="Ej. Nequi / Daviplata: 300 000 0000 — Titular: Tu Marca"></textarea>
+            </div>
+          </div>
+
+          <div class="card stack-md">
+            <h3>Identidad visual y fotos</h3>
+
+            <!-- Logotipo -->
+            <div class="upload-box">
+              <div class="upload-meta">
+                <label for="input-logo-file"><strong>Logotipo del organizador</strong></label>
+                <p class="muted small">PNG transparente recomendado (máx. 5 MB).</p>
+                <input id="input-logo-file" type="file" accept="image/png,image/jpeg,image/webp" />
+              </div>
+              <img id="logo-preview" class="thumb-preview hidden" alt="Vista previa logotipo" />
+            </div>
+
+            <!-- Premio + IA -->
+            <div class="upload-box">
+              <div class="upload-meta">
+                <label for="input-prize-file"><strong>Foto del premio</strong></label>
+                <p class="muted small">Sube una foto y quita el fondo con IA directo en tu navegador ($0).</p>
+                <input id="input-prize-file" type="file" accept="image/png,image/jpeg,image/webp" />
+                <div class="row-actions">
+                  <button id="btn-remove-bg" type="button" class="btn btn-accent btn-sm" disabled>
+                    ✨ Quitar fondo con IA
+                  </button>
+                </div>
+                <div id="bg-progress-wrap" class="progress-wrap hidden">
+                  <div class="progress-track">
+                    <div id="bg-progress-bar" class="progress-fill" style="width: 0%"></div>
+                  </div>
+                  <span id="bg-progress-text" class="small muted">Preparando IA...</span>
+                </div>
+              </div>
+              <div class="checkerboard-box">
+                <img id="prize-preview" class="thumb-preview hidden" alt="Vista previa premio" />
+              </div>
+            </div>
+
+            <!-- Emoji de cobertura -->
+            <div class="field">
+              <label for="input-cover-emoji">Emoji para cubrir números vendidos</label>
+              <div class="emoji-row">
+                <input id="input-cover-emoji" type="text" maxlength="4" value="🎟️" class="emoji-input" />
+                <div class="emoji-chips">
+                  <button type="button" class="emoji-chip" data-emoji="🎟️">🎟️</button>
+                  <button type="button" class="emoji-chip" data-emoji="🎅">🎅</button>
+                  <button type="button" class="emoji-chip" data-emoji="⭐">⭐</button>
+                  <button type="button" class="emoji-chip" data-emoji="🎁">🎁</button>
+                  <button type="button" class="emoji-chip" data-emoji="🔥">🔥</button>
+                  <button type="button" class="emoji-chip" data-emoji="✅">✅</button>
+                  <button type="button" class="emoji-chip" data-emoji="💎">💎</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Paleta de 5 colores -->
+            <div class="field">
+              <label>Paleta de colores del afiche</label>
+              <div class="palette-grid">
+                <label class="color-item"><span>Fondo</span><input id="color-bg" type="color" value="#0F172A" /></label>
+                <label class="color-item"><span>Primario</span><input id="color-primary" type="color" value="#F59E0B" /></label>
+                <label class="color-item"><span>Secundario</span><input id="color-secondary" type="color" value="#1E293B" /></label>
+                <label class="color-item"><span>Acento</span><input id="color-accent" type="color" value="#10B981" /></label>
+                <label class="color-item"><span>Texto</span><input id="color-text" type="color" value="#F8FAFC" /></label>
+              </div>
+            </div>
+
+            <button id="btn-save-raffle" type="submit" class="btn btn-primary btn-full">
+              💾 Guardar cambios de la rifa
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- PESTAÑA 2: PANEL DE BOLETAS Y PAGOS -->
+      <div id="tab-tickets" class="tab-panel hidden">
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <span class="metric-label">Disponibles</span>
+            <strong id="stat-available" class="metric-value">100</strong>
+          </div>
+          <div class="metric-card metric-pending">
+            <span class="metric-label">Apartadas sin pagar</span>
+            <strong id="stat-pending" class="metric-value">0</strong>
+          </div>
+          <div class="metric-card metric-paid">
+            <span class="metric-label">Pagadas</span>
+            <strong id="stat-paid" class="metric-value">0</strong>
+          </div>
+          <div class="metric-card metric-revenue">
+            <span class="metric-label">Recaudo confirmado</span>
+            <strong id="stat-revenue" class="metric-value">$0</strong>
+          </div>
+        </div>
+
+        <div class="toolbar card">
+          <div class="filter-group" role="group" aria-label="Filtrar boletas">
+            <button type="button" class="filter-btn active" data-filter="all">Todos</button>
+            <button type="button" class="filter-btn" data-filter="available">Disponibles</button>
+            <button type="button" class="filter-btn" data-filter="pending">Pendientes</button>
+            <button type="button" class="filter-btn" data-filter="paid">Pagados</button>
+          </div>
+
+          <input id="ticket-search" type="search" class="search-input" placeholder="Buscar por número o comprador..." />
+        </div>
+
+        <div class="winner-bar card">
+          <div class="winner-left">
+            <label for="input-winner-number"><strong>🏆 Número ganador oficial:</strong></label>
+            <input id="input-winner-number" type="number" min="0" max="199" placeholder="Ej. 42" class="winner-input" />
+            <button id="btn-save-winner" type="button" class="btn btn-accent btn-sm">Guardar ganador</button>
+          </div>
+          <span id="winner-preview-name" class="muted small">Sin ganador asignado</span>
+        </div>
+
+        <div id="tickets-grid" class="tickets-grid" aria-label="Grilla interactiva de números"></div>
+      </div>
+
+      <!-- PESTAÑA 3: GENERADOR DE POSTS CANVAS -->
+      <div id="tab-posts" class="tab-panel hidden">
+        <div class="posts-layout">
+          <div class="card stack-md posts-controls">
+            <h3>Tipo de pieza gráfica</h3>
+            <div class="post-mode-list">
+              <button type="button" class="post-mode-btn active" data-mode="sales">
+                <strong>🛍️ Post de Venta</strong>
+                <span class="small muted">Grilla simétrica 1080×1350 + centro dinámico con premio</span>
+              </button>
+              <button type="button" class="post-mode-btn" data-mode="collection">
+                <strong>⏰ Post de Cobro</strong>
+                <span class="small muted">Recordatorio de cierre + lista de números pendientes</span>
+              </button>
+              <button type="button" class="post-mode-btn" data-mode="winner">
+                <strong>🏆 Post de Ganador</strong>
+                <span class="small muted">Anuncio oficial con número gigante y nombre del ganador</span>
+              </button>
+            </div>
+
+            <div class="stack-sm">
+              <button id="btn-download-png" type="button" class="btn btn-primary btn-full">
+                ⬇️ Descargar PNG en alta resolución
+              </button>
+              <button id="btn-refresh-canvas" type="button" class="btn btn-outline btn-full">
+                🔄 Actualizar vista previa
+              </button>
+            </div>
+
+            <!-- Bloque opcional: Copy WhatsApp con Gemini -->
+            <div class="ai-copy-box">
+              <div class="row-between">
+                <strong>💬 Mensaje para WhatsApp</strong>
+                <button id="btn-generate-copy" type="button" class="btn btn-accent btn-sm">✨ Redactar con IA</button>
+              </div>
+              <textarea id="ai-copy-output" rows="4" placeholder="Pulsa 'Redactar con IA' para generar un texto listo para compartir..."></textarea>
+              <button id="btn-copy-whatsapp" type="button" class="btn btn-ghost btn-sm">📋 Copiar texto</button>
+            </div>
+          </div>
+
+          <div class="canvas-stage card">
+            <canvas id="post-canvas" width="1080" height="1350" aria-label="Vista previa del post generado"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL PARA EDITAR UNA BOLETA -->
+  <div id="ticket-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-ticket-title">
+    <div class="modal-card">
+      <div class="row-between">
+        <h3 id="modal-ticket-title">Boleta #00</h3>
+        <button id="btn-close-modal" type="button" class="btn btn-ghost btn-sm" aria-label="Cerrar">✕</button>
+      </div>
+
+      <form id="ticket-modal-form" class="stack-md">
+        <input id="modal-ticket-number" type="hidden" />
+
+        <div class="field">
+          <label for="modal-buyer-name">Nombre del comprador</label>
+          <input id="modal-buyer-name" type="text" placeholder="Ej. Camila Rodríguez" required />
+        </div>
+
+        <div class="field">
+          <label for="modal-buyer-contact">WhatsApp o contacto (opcional)</label>
+          <input id="modal-buyer-contact" type="text" placeholder="Ej. 310 555 1234" />
+        </div>
+
+        <label class="checkbox-row">
+          <input id="modal-is-paid" type="checkbox" />
+          <span><strong>Boleta pagada</strong> (desmarca si solo está apartada)</span>
+        </label>
+
+        <div class="modal-actions">
+          <button id="btn-release-ticket" type="button" class="btn btn-danger btn-sm hidden">Liberar número</button>
+          <button type="submit" class="btn btn-primary">Guardar boleta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./js/auth.js"></script>
+</body>
+</html>
