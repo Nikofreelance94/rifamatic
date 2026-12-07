@@ -567,10 +567,12 @@ input:focus, select:focus, textarea:focus {
 
 #post-canvas {
   width: 100%;
-  max-width: 440px;
+  max-width: 360px;
+  aspect-ratio: 9 / 16;
   height: auto;
   border-radius: 12px;
   box-shadow: var(--shadow);
+  background: #0f172a;
 }
 
 .ai-copy-box {
