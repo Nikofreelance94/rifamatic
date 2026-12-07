@@ -633,6 +633,29 @@ input:focus, select:focus, textarea:focus {
   max-width: 100%;
 }
 
+/* Fase 11: Panel Dirección de Arte IA */
+.ai-studio-box {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.ai-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 0.4rem 0;
+}
+
+.ai-status-text {
+  margin: 0;
+  color: #fde68a;
+}
+
+.ai-counter-warn {
+  color: var(--primary) !important;
+  font-weight: 600;
+}
 /* Responsive Desktop */
 @media (min-width: 768px) {
   .user-badge { display: inline; }
