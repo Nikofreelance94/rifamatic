@@ -624,6 +624,15 @@ input:focus, select:focus, textarea:focus {
   margin-top: 0.5rem;
 }
 
+.palette-header-actions {
+  flex-wrap: wrap;
+}
+
+.upload-box input[type="file"] {
+  font-size: 0.82rem;
+  max-width: 100%;
+}
+
 /* Responsive Desktop */
 @media (min-width: 768px) {
   .user-badge { display: inline; }
@@ -633,3 +642,5 @@ input:focus, select:focus, textarea:focus {
   .design-grid { grid-template-columns: 1fr 1fr; }
   .posts-layout { grid-template-columns: 360px 1fr; align-items: start; }
 }
+
+
