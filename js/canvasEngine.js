@@ -1,9 +1,10 @@
 import { formatCurrency, formatDrawDate } from './supabaseClient.js';
 import { resolveRaffleDesign, loadFontPreset } from './templates.js';
-import { lightenHex, darkenHex } from './colorExtractor.js';
+import { lightenHex, darkenHex, getRelativeLuminance } from './colorExtractor.js';
 
 const imageCache = new Map();
 const pathCache = new Map();
+const SAFE_PATH_REGEX = /^[Mm][MmLlHhVvCcSsQqTtAaZz0-9.,\s+-]{6,800}$/;
 
 /**
  * Carga una imagen respetando CORS para permitir la exportación PNG sin bloquear el Canvas.
@@ -30,29 +31,32 @@ export function loadImageCORS(url) {
  */
 export async function renderPost(mode, canvas, raffle, ticketsMap) {
   const { template, palette, fontPreset } = resolveRaffleDesign(raffle);
+  const shouldLoadAiBg = palette.bg_style === 'ai-image' && Boolean(palette.ai_bg_url);
 
-  const [, prizeImg, logoImg] = await Promise.all([
+  const [, prizeImg, logoImg, aiBgImg] = await Promise.all([
     loadFontPreset(fontPreset.id),
     loadImageCORS(raffle.prize_image_url),
-    loadImageCORS(raffle.logo_url)
+    loadImageCORS(raffle.logo_url),
+    shouldLoadAiBg ? loadImageCORS(palette.ai_bg_url) : Promise.resolve(null)
   ]);
 
   const ctx = canvas.getContext('2d');
   canvas.width = template.width;
   canvas.height = template.height;
 
-  const assets = { prizeImg, logoImg };
+  const assets = { prizeImg, logoImg, aiBgImg };
+  const usingAiBg = palette.bg_style === 'ai-image' && Boolean(aiBgImg);
 
-  // CAPA 1: 01_Fondo (Radial suave, Radial bicolor o Sólido)
-  drawBackground(ctx, template, palette);
+  // CAPA 1: 01_Fondo (IA 9:16, Radial suave, Radial bicolor o Sólido)
+  drawBackground(ctx, template, palette, assets);
 
   // CAPA 2: 02_Nucleo_1000x1000 (se dibuja ANTES del marco fijo)
   drawLayerCore(ctx, mode, template, raffle, palette, fontPreset, ticketsMap);
 
   // CAPA 3: 03_Marco_Fijo (se dibuja ENCIMA del núcleo)
-  drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets);
+  drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets, usingAiBg);
 
-  // CAPA 4: 04_Overlay (vectores Path2D nativos)
+  // CAPA 4: 04_Overlay (vectores Path2D: default | ai | none)
   drawLayerOverlay(ctx, template, palette);
 }
 
@@ -64,11 +68,27 @@ export function downloadCanvasPNG(canvas, filename) {
 }
 
 /* ============================================================================
- * CAPA 1 — 01_Fondo (Degradado circular radial / Sólido)
+ * CAPA 1 — 01_Fondo (IA 9:16 con velo protector / Degradado radial / Sólido)
  * ========================================================================== */
-function drawBackground(ctx, template, palette) {
+function drawBackground(ctx, template, palette, assets) {
   const { width, height } = template;
   const style = palette.bg_style || 'radial-soft';
+
+  // Nivel 3: Fondo temático generado con IA (con fallback automático a radial-soft)
+  if (style === 'ai-image' && assets?.aiBgImg) {
+    drawImageCover(ctx, assets.aiBgImg, 0, 0, width, height);
+
+    // Velo sutil de legibilidad en el pie (y: 1520..1800) para descripción y precio
+    const primaryIsDark = getRelativeLuminance(palette.primary) < 0.45;
+    const veilHex = primaryIsDark ? lightenHex(palette.bg, 22) : darkenHex(palette.bg, 45);
+    const veilGrad = ctx.createLinearGradient(0, 1515, 0, 1805);
+    veilGrad.addColorStop(0, hexWithAlpha(veilHex, 0.78));
+    veilGrad.addColorStop(0.5, hexWithAlpha(veilHex, 0.72));
+    veilGrad.addColorStop(1, hexWithAlpha(veilHex, 0.80));
+    ctx.fillStyle = veilGrad;
+    ctx.fillRect(0, 1520, width, 280);
+    return;
+  }
 
   if (style === 'solid') {
     ctx.fillStyle = palette.bg;
@@ -76,7 +96,6 @@ function drawBackground(ctx, template, palette) {
     return;
   }
 
-  // Foco centrado detrás de la zona del premio (x: 540, y: 460)
   const cx = 540;
   const cy = 460;
   const innerRadius = 60;
@@ -87,7 +106,6 @@ function drawBackground(ctx, template, palette) {
     grad.addColorStop(0, palette.bg);
     grad.addColorStop(1, palette.secondary || darkenHex(palette.bg, 25));
   } else {
-    // radial-soft (por defecto)
     grad.addColorStop(0, lightenHex(palette.bg, 18));
     grad.addColorStop(0.48, palette.bg);
     grad.addColorStop(1, darkenHex(palette.bg, 22));
@@ -122,9 +140,6 @@ function drawLayerCore(ctx, mode, template, raffle, palette, fontPreset, tickets
   }
 }
 
-/**
- * NÚCLEO MODO VENTA — Grilla 10x10 (91x91 px) o adaptativa (25 / 50)
- */
 function renderSalesCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
   const total = Number(raffle.total_numbers) || 100;
   const startAtOne = Boolean(palette.start_at_one);
@@ -207,9 +222,6 @@ function renderSalesCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
   ctx.restore();
 }
 
-/**
- * NÚCLEO MODO COBRO — Recordatorio, contador y listado en 2 columnas (is_paid === false)
- */
 function renderCollectionCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
   const total = Number(raffle.total_numbers) || 100;
   const startAtOne = Boolean(palette.start_at_one);
@@ -313,9 +325,6 @@ function renderCollectionCore(ctx, safe, raffle, palette, fontPreset, ticketsMap
   ctx.restore();
 }
 
-/**
- * NÚCLEO MODO GANADOR — Sin repetir foto del premio (ya luce en el marco superior)
- */
 function renderWinnerCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
   const total = Number(raffle.total_numbers) || 100;
   const startAtOne = Boolean(palette.start_at_one);
@@ -403,9 +412,11 @@ function renderWinnerCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
 /* ============================================================================
  * CAPA 3 — 03_Marco_Fijo (Se dibuja ENCIMA del núcleo)
  * ========================================================================== */
-function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets) {
+function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets, usingAiBg) {
   const f = template.frame;
   const barTextColor = palette.text || f.dateBar.textColor;
+  const primaryIsDark = getRelativeLuminance(palette.primary) < 0.45;
+  const haloColor = primaryIsDark ? 'rgba(255, 255, 255, 0.82)' : 'rgba(15, 23, 42, 0.78)';
 
   if (assets.prizeImg) {
     drawImageContain(ctx, assets.prizeImg, f.prizeBox.x, f.prizeBox.y, f.prizeBox.w, f.prizeBox.h);
@@ -415,7 +426,7 @@ function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets)
     drawImageContain(ctx, assets.logoImg, f.logoBox.x, f.logoBox.y, f.logoBox.w, f.logoBox.h);
   }
 
-  // Título con la tipografía display del preset activo
+  // Título con contorno protector
   const titleText = (raffle.title || 'Rifa Virtual').trim();
   const titleSize = fitFontSize(
     ctx,
@@ -465,7 +476,7 @@ function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets)
   ctx.fillText(dateText, template.width / 2, f.dateBar.y + f.dateBar.h / 2 + 1);
   ctx.restore();
 
-  // Descripción del premio (columna izquierda)
+  // Descripción del premio (con trazo suave protector cuando hay fondo IA)
   ctx.save();
   ctx.font = `${fontPreset.bodyWeight} ${f.description.fontSize}px ${fontPreset.bodyFamily}`;
   ctx.fillStyle = palette.primary;
@@ -478,15 +489,18 @@ function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets)
     f.description.y,
     f.description.maxWidth,
     f.description.lineHeight,
-    f.description.maxLines
+    f.description.maxLines,
+    usingAiBg ? { strokeColor: haloColor, strokeWidth: 5 } : null
   );
   ctx.restore();
 
-  // Valor de la boleta (columna derecha)
+  // Valor de la boleta (con trazo suave protector cuando hay fondo IA)
   ctx.save();
   ctx.fillStyle = palette.primary;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
+  ctx.lineJoin = 'round';
+  ctx.miterLimit = 2;
 
   const priceText = formatCurrency(raffle.ticket_price);
   const priceSize = fitFontSize(
@@ -499,6 +513,11 @@ function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets)
     fontPreset.displayFamily
   );
   ctx.font = `${fontPreset.displayWeight} ${priceSize}px ${fontPreset.displayFamily}`;
+  if (usingAiBg) {
+    ctx.strokeStyle = haloColor;
+    ctx.lineWidth = 8;
+    ctx.strokeText(priceText, f.price.x, f.price.valueY);
+  }
   ctx.fillText(priceText, f.price.x, f.price.valueY);
 
   const subSize = fitFontSize(
@@ -511,6 +530,11 @@ function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets)
     fontPreset.displayFamily
   );
   ctx.font = `${fontPreset.displayWeight} ${subSize}px ${fontPreset.displayFamily}`;
+  if (usingAiBg) {
+    ctx.strokeStyle = haloColor;
+    ctx.lineWidth = 7;
+    ctx.strokeText(f.price.subtitleText, f.price.x, f.price.subtitleY);
+  }
   ctx.fillText(f.price.subtitleText, f.price.x, f.price.subtitleY);
   ctx.restore();
 
@@ -539,22 +563,60 @@ function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets)
 }
 
 /* ============================================================================
- * CAPA 4 — 04_Overlay (Trazos vectoriales Path2D)
+ * CAPA 4 — 04_Overlay (default | ai | none con validación segura Path2D)
  * ========================================================================== */
 function drawLayerOverlay(ctx, template, palette) {
-  const paths = template.overlayPaths || [];
-  if (paths.length === 0) return;
+  const mode = palette.overlay_mode || 'default';
+  if (mode === 'none') return;
+
+  const fallbackPaths = template.overlayPaths || [];
+  let targetPaths = fallbackPaths;
+
+  if (mode === 'ai') {
+    const aiPaths = Array.isArray(palette.ai_overlay_paths) ? palette.ai_overlay_paths : [];
+    targetPaths = aiPaths.length > 0 ? aiPaths : fallbackPaths;
+  }
+
+  if (targetPaths.length === 0) return;
 
   ctx.save();
   ctx.fillStyle = palette.primary;
-  for (const d of paths) {
-    let p = pathCache.get(d);
-    if (!p) {
-      p = new Path2D(d);
-      pathCache.set(d, p);
+  let drawnCount = 0;
+
+  for (const rawD of targetPaths) {
+    if (typeof rawD !== 'string') continue;
+    const d = rawD.trim();
+    if (!SAFE_PATH_REGEX.test(d)) continue;
+
+    try {
+      let pathObj = pathCache.get(d);
+      if (!pathObj) {
+        pathObj = new Path2D(d);
+        pathCache.set(d, pathObj);
+      }
+      ctx.fill(pathObj);
+      drawnCount++;
+    } catch {
+      // Ignora trazos mal formados sin interrumpir el renderizado
     }
-    ctx.fill(p);
   }
+
+  // Fallback automático si los trazos de IA no pudieron dibujarse
+  if (mode === 'ai' && drawnCount === 0 && targetPaths !== fallbackPaths) {
+    for (const d of fallbackPaths) {
+      try {
+        let p = pathCache.get(d);
+        if (!p) {
+          p = new Path2D(d);
+          pathCache.set(d, p);
+        }
+        ctx.fill(p);
+      } catch {
+        // Silencioso
+      }
+    }
+  }
+
   ctx.restore();
 }
 
@@ -578,7 +640,7 @@ function fitFontSize(ctx, text, maxWidth, maxFontSize, minFontSize, weight, font
   return size;
 }
 
-function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 6) {
+function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 6, strokeOpts = null) {
   const paragraphs = String(text || '').split(/\r?\n/);
   const lines = [];
 
@@ -608,7 +670,17 @@ function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 6) {
     const finalLine = idx === maxLines - 1 && lines.length > maxLines
       ? truncateText(ctx, `${line}...`, maxWidth)
       : line;
-    ctx.fillText(finalLine, x, y + idx * lineHeight);
+    const drawY = y + idx * lineHeight;
+    if (strokeOpts) {
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.lineWidth = strokeOpts.strokeWidth;
+      ctx.strokeStyle = strokeOpts.strokeColor;
+      ctx.strokeText(finalLine, x, drawY);
+      ctx.restore();
+    }
+    ctx.fillText(finalLine, x, drawY);
   });
 }
 
@@ -629,6 +701,20 @@ function drawImageContain(ctx, img, x, y, maxW, maxH) {
   const drawX = x + (maxW - drawW) / 2;
   const drawY = y + (maxH - drawH) / 2;
   ctx.drawImage(img, drawX, drawY, drawW, drawH);
+}
+
+function drawImageCover(ctx, img, x, y, targetW, targetH) {
+  const ratio = Math.max(targetW / img.width, targetH / img.height);
+  const drawW = img.width * ratio;
+  const drawH = img.height * ratio;
+  const drawX = x + (targetW - drawW) / 2;
+  const drawY = y + (targetH - drawH) / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, targetW, targetH);
+  ctx.clip();
+  ctx.drawImage(img, drawX, drawY, drawW, drawH);
+  ctx.restore();
 }
 
 function roundRect(ctx, x, y, w, h, r) {
