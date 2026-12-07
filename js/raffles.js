@@ -564,31 +564,34 @@ function loadImgElement(src, useCors) {
 }
 
 /**
- * Convierte base64 del fondo IA en Blob exacto 1080x1920 comprimido a WebP (fallback JPEG).
+ * Convierte base64 del fondo IA (SVG vectorial o imagen raster) en Blob exacto 1080x1920
+ * comprimido a WebP (con respaldo JPEG) listo para Canvas y Supabase Storage.
  */
 async function compressBase64To9x16Blob(base64Data, mimeType, targetW = 1080, targetH = 1920) {
-  const res = await fetch(`data:${mimeType};base64,${base64Data}`);
-  const rawBlob = await res.blob();
-  const bitmap = await createImageBitmap(rawBlob);
+  const dataUrl = `data:${mimeType};base64,${base64Data}`;
+  const img = await loadImgElement(dataUrl, false);
+  if (!img) {
+    throw new Error('No se pudo renderizar el fondo vectorial devuelto por la IA.');
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = targetW;
   canvas.height = targetH;
   const ctx = canvas.getContext('2d');
 
-  const scale = Math.max(targetW / bitmap.width, targetH / bitmap.height);
-  const drawW = bitmap.width * scale;
-  const drawH = bitmap.height * scale;
+  const srcW = img.naturalWidth || img.width || targetW;
+  const srcH = img.naturalHeight || img.height || targetH;
+  const scale = Math.max(targetW / srcW, targetH / srcH);
+  const drawW = srcW * scale;
+  const drawH = srcH * scale;
   const dx = (targetW - drawW) / 2;
   const dy = (targetH - drawH) / 2;
-  ctx.drawImage(bitmap, dx, dy, drawW, drawH);
-  bitmap.close();
+  ctx.drawImage(img, dx, dy, drawW, drawH);
 
-  const webpBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.86));
+  const webpBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.88));
   if (webpBlob && webpBlob.type === 'image/webp') return webpBlob;
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
 }
-
 /* ============================================================================
  * HELPERS DE MEDIA, CRUD Y VISTA PREVIA
  * ========================================================================== */
