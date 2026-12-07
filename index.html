@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Rifamatic: administra rifas virtuales, controla pagos y genera posts profesionales en PNG." />
+ 
+  <title>Rifamatic — Gestor de Rifas Virtuales</title>
+  
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@700;800&family=Roboto:wght@500;700&display=swap" rel="stylesheet" />
-  
-  <title>Rifamatic — Gestor de Rifas Virtuales</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -155,14 +155,33 @@
           <div class="card stack-md">
             <h3>Identidad visual y fotos</h3>
 
-            <!-- Logotipo -->
+          <!-- Logotipo con limpieza de fondo y detección de transparencia -->
             <div class="upload-box">
               <div class="upload-meta">
                 <label for="input-logo-file"><strong>Logotipo del organizador</strong></label>
-                <p class="muted small">PNG transparente recomendado (máx. 5 MB).</p>
+                <p id="logo-status-hint" class="muted small">Sube tu logo. Si tiene fondo, puedes quitarlo con IA o filtro blanco.</p>
                 <input id="input-logo-file" type="file" accept="image/png,image/jpeg,image/webp" />
+                <div class="row-actions">
+                  <button id="btn-logo-remove-bg" type="button" class="btn btn-accent btn-sm" disabled>
+                    ✨ Quitar fondo IA
+                  </button>
+                  <button id="btn-logo-remove-white" type="button" class="btn btn-outline btn-sm" disabled>
+                    ⬜ Quitar fondo blanco
+                  </button>
+                  <button id="btn-logo-restore" type="button" class="btn btn-ghost btn-sm hidden">
+                    ↩️ Restaurar original
+                  </button>
+                </div>
+                <div id="logo-bg-progress-wrap" class="progress-wrap hidden">
+                  <div class="progress-track">
+                    <div id="logo-bg-progress-bar" class="progress-fill" style="width: 0%"></div>
+                  </div>
+                  <span id="logo-bg-progress-text" class="small muted">Preparando IA...</span>
+                </div>
               </div>
-              <img id="logo-preview" class="thumb-preview hidden" alt="Vista previa logotipo" />
+              <div class="checkerboard-box">
+                <img id="logo-preview" class="thumb-preview hidden" alt="Vista previa logotipo" />
+              </div>
             </div>
 
             <!-- Premio + IA -->
@@ -223,22 +242,50 @@
               </div>
             </div>
 
-            <!-- Paleta de 5 colores -->
+           <!-- Tipografía por evento y estilo de fondo radial (Fase 10) -->
+            <div class="two-cols">
+              <div class="field">
+                <label for="input-font-preset">Tipografía según el evento</label>
+                <select id="input-font-preset">
+                  <option value="moderno" selected>Emprendimiento / Moderno</option>
+                  <option value="festivo">Navidad / Celebración</option>
+                  <option value="artesanal">Artesanal / Infantil / Mascotas</option>
+                  <option value="impacto">Dinero / Tecnología / Motos</option>
+                  <option value="elegante">Gala / Belleza / Joyería</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="input-bg-style">Estilo del fondo</label>
+                <select id="input-bg-style">
+                  <option value="radial-soft" selected>Degradado circular suave</option>
+                  <option value="radial-bicolor">Degradado circular bicolor</option>
+                  <option value="solid">Fondo sólido</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Paleta de 5 colores con extracción inteligente desde logo -->
             <div class="field">
-              <div class="row-between">
+              <div class="row-between palette-header-actions">
                 <label>Paleta de colores del afiche</label>
-                <button id="btn-apply-master-palette" type="button" class="btn btn-outline btn-sm">
-                  🎨 Paleta Maestra (#E2C530 / #003C38)
-                </button>
+                <div class="row-actions" style="margin-top: 0;">
+                  <button id="btn-extract-colors" type="button" class="btn btn-accent btn-sm">
+                    🪄 Extraer colores del logo
+                  </button>
+                  <button id="btn-apply-master-palette" type="button" class="btn btn-outline btn-sm">
+                    🎨 Paleta Maestra
+                  </button>
+                </div>
               </div>
               <div class="palette-grid">
                 <label class="color-item"><span>Fondo</span><input id="color-bg" type="color" value="#E2C530" /></label>
                 <label class="color-item"><span>Primario</span><input id="color-primary" type="color" value="#003C38" /></label>
                 <label class="color-item"><span>Secundario</span><input id="color-secondary" type="color" value="#FFFFFF" /></label>
-                <label class="color-item"><span>Acento</span><input id="color-accent" type="color" value="#10B981" /></label>
+                <label class="color-item"><span>Acento</span><input id="color-accent" type="color" value="#003C38" /></label>
                 <label class="color-item"><span>Texto</span><input id="color-text" type="color" value="#FFFFFF" /></label>
               </div>
             </div>
+            
 
             <button id="btn-save-raffle" type="submit" class="btn btn-primary btn-full">
               💾 Guardar cambios de la rifa
