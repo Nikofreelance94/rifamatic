@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Rifamatic: administra rifas virtuales, controla pagos y genera posts profesionales en PNG." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@700;800&family=Roboto:wght@500;700&display=swap" rel="stylesheet" />
+  
   <title>Rifamatic — Gestor de Rifas Virtuales</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -201,15 +205,38 @@
               </div>
             </div>
 
+         <!-- Configuración del núcleo del tablero (Fase 9.1) -->
+            <div class="two-cols">
+              <div class="field">
+                <label for="input-mark-mode">Estilo de tachado en post</label>
+                <select id="input-mark-mode">
+                  <option value="emoji" selected>Emoji centrado</option>
+                  <option value="tint-fill">Relleno de color semitransparente</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="input-start-at-one">Numeración en el afiche</label>
+                <select id="input-start-at-one">
+                  <option value="false" selected>00 al 99 (Estándar lotería)</option>
+                  <option value="true">1 al 100</option>
+                </select>
+              </div>
+            </div>
+
             <!-- Paleta de 5 colores -->
             <div class="field">
-              <label>Paleta de colores del afiche</label>
+              <div class="row-between">
+                <label>Paleta de colores del afiche</label>
+                <button id="btn-apply-master-palette" type="button" class="btn btn-outline btn-sm">
+                  🎨 Paleta Maestra (#E2C530 / #003C38)
+                </button>
+              </div>
               <div class="palette-grid">
-                <label class="color-item"><span>Fondo</span><input id="color-bg" type="color" value="#0F172A" /></label>
-                <label class="color-item"><span>Primario</span><input id="color-primary" type="color" value="#F59E0B" /></label>
-                <label class="color-item"><span>Secundario</span><input id="color-secondary" type="color" value="#1E293B" /></label>
+                <label class="color-item"><span>Fondo</span><input id="color-bg" type="color" value="#E2C530" /></label>
+                <label class="color-item"><span>Primario</span><input id="color-primary" type="color" value="#003C38" /></label>
+                <label class="color-item"><span>Secundario</span><input id="color-secondary" type="color" value="#FFFFFF" /></label>
                 <label class="color-item"><span>Acento</span><input id="color-accent" type="color" value="#10B981" /></label>
-                <label class="color-item"><span>Texto</span><input id="color-text" type="color" value="#F8FAFC" /></label>
+                <label class="color-item"><span>Texto</span><input id="color-text" type="color" value="#FFFFFF" /></label>
               </div>
             </div>
 
@@ -272,7 +299,7 @@
             <div class="post-mode-list">
               <button type="button" class="post-mode-btn active" data-mode="sales">
                 <strong>🛍️ Post de Venta</strong>
-                <span class="small muted">Grilla simétrica 1080×1350 + centro dinámico con premio</span>
+                <span class="small muted">Formato 9:16 (1080×1920) • Grilla 10×10 sobre marco fijo</span>
               </button>
               <button type="button" class="post-mode-btn" data-mode="collection">
                 <strong>⏰ Post de Cobro</strong>
@@ -305,7 +332,7 @@
           </div>
 
           <div class="canvas-stage card">
-            <canvas id="post-canvas" width="1080" height="1350" aria-label="Vista previa del post generado"></canvas>
+            <canvas id="post-canvas" width="1080" height="1920" aria-label="Vista previa del post generado"></canvas>
           </div>
         </div>
       </div>
