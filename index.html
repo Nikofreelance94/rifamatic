@@ -242,7 +242,7 @@
               </div>
             </div>
 
-           <!-- Tipografía por evento y estilo de fondo radial (Fase 10) -->
+           <!-- Tipografía por evento y estilo de fondo (Fases 10 y 11) -->
             <div class="two-cols">
               <div class="field">
                 <label for="input-font-preset">Tipografía según el evento</label>
@@ -260,8 +260,56 @@
                   <option value="radial-soft" selected>Degradado circular suave</option>
                   <option value="radial-bicolor">Degradado circular bicolor</option>
                   <option value="solid">Fondo sólido</option>
+                  <option value="ai-image">Fondo temático generado con IA (9:16)</option>
                 </select>
               </div>
+            </div>
+
+            <!-- Selector de adornos vectoriales (Capa 4 Path2D) -->
+            <div class="field">
+              <label for="input-overlay-mode">Adornos vectoriales (esquinas y acentos)</label>
+              <select id="input-overlay-mode">
+                <option value="default" selected>Originales del montaje (Illustrator)</option>
+                <option value="ai">Adornos temáticos generados con IA</option>
+                <option value="none">Sin adornos vectoriales</option>
+              </select>
+            </div>
+
+            <!-- Panel de Dirección de Arte IA (Niveles 1, 2 y 3) -->
+            <div class="ai-studio-box stack-sm">
+              <div class="row-between">
+                <div>
+                  <strong>🤖 Dirección de Arte con IA (Gemini)</strong>
+                  <p class="muted small" style="margin: 0.15rem 0 0;">Optimiza textos, paleta, tipografía y adornos sin alterar la grilla 10×10.</p>
+                </div>
+              </div>
+
+              <div class="row-actions">
+                <button id="btn-ai-art-director" type="button" class="btn btn-primary btn-sm">
+                  ✨ Optimizar diseño con IA
+                </button>
+                <button id="btn-ai-undo" type="button" class="btn btn-outline btn-sm hidden">
+                  ↩️ Deshacer IA
+                </button>
+              </div>
+              <p id="ai-art-status" class="ai-status-text small muted hidden"></p>
+
+              <hr class="ai-divider" />
+
+              <div class="field">
+                <label for="input-ai-bg-prompt">Idea para el fondo temático IA 9:16 (opcional)</label>
+                <textarea id="input-ai-bg-prompt" rows="2" placeholder="Ej. Ambiente cálido navideño con destellos dorados suaves y luces bokeh en las esquinas"></textarea>
+              </div>
+
+              <div class="row-actions">
+                <button id="btn-ai-generate-bg" type="button" class="btn btn-accent btn-sm">
+                  🎨 Generar fondo temático IA
+                </button>
+                <button id="btn-ai-remove-bg" type="button" class="btn btn-danger btn-sm hidden">
+                  🗑️ Quitar fondo IA
+                </button>
+              </div>
+              <p id="ai-bg-counter" class="small muted" style="margin: 0;">Fondos IA generados en esta rifa: 0</p>
             </div>
 
             <!-- Paleta de 5 colores con extracción inteligente desde logo -->
