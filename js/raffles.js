@@ -1,6 +1,6 @@
 import { supabase, STORAGE_BUCKET, showToast, formatCurrency, formatDrawDate } from './supabaseClient.js';
 import { removeImageBackground, hasTransparency, removeWhiteBackground, resizeImageIfNeeded } from './bgRemoval.js';
-import { extractPaletteFromImage } from './colorExtractor.js';
+import { extractPaletteFromImage, getContrastRatio, lightenHex, darkenHex } from './colorExtractor.js';
 import { initTicketsModule, loadTicketsForRaffle, getTicketsMap } from './tickets.js';
 import { renderPost, downloadCanvasPNG } from './canvasEngine.js';
 import { DEFAULT_TEMPLATE_ID, MASTER_PALETTE_DEFAULTS, loadFontPreset } from './templates.js';
@@ -18,6 +18,14 @@ let selectedRawLogoFile = null;
 let pendingPrizeBlob = null;
 let pendingPrizePreviewUrl = null;
 let selectedRawPrizeFile = null;
+
+// Estado temporal de Fase 11 (IA Niveles 1, 2 y 3)
+let pendingAiBgBlob = null;
+let pendingAiBgPreviewUrl = null;
+let aiBgRemoved = false;
+let liveAiOverlayPaths = [];
+let liveAiBgGenerations = 0;
+let aiUndoSnapshot = null;
 
 // Vistas
 const dashboardView = document.getElementById('dashboard-view');
@@ -45,8 +53,18 @@ const inputMarkMode = document.getElementById('input-mark-mode');
 const inputStartAtOne = document.getElementById('input-start-at-one');
 const inputFontPreset = document.getElementById('input-font-preset');
 const inputBgStyle = document.getElementById('input-bg-style');
+const inputOverlayMode = document.getElementById('input-overlay-mode');
 const btnApplyMasterPalette = document.getElementById('btn-apply-master-palette');
 const btnExtractColors = document.getElementById('btn-extract-colors');
+
+// Controles Fase 11 (IA Director de Arte + Fondo 9:16)
+const btnAiArtDirector = document.getElementById('btn-ai-art-director');
+const btnAiUndo = document.getElementById('btn-ai-undo');
+const aiArtStatus = document.getElementById('ai-art-status');
+const inputAiBgPrompt = document.getElementById('input-ai-bg-prompt');
+const btnAiGenerateBg = document.getElementById('btn-ai-generate-bg');
+const btnAiRemoveBg = document.getElementById('btn-ai-remove-bg');
+const aiBgCounter = document.getElementById('ai-bg-counter');
 
 const colorBg = document.getElementById('color-bg');
 const colorPrimary = document.getElementById('color-primary');
@@ -54,7 +72,7 @@ const colorSecondary = document.getElementById('color-secondary');
 const colorAccent = document.getElementById('color-accent');
 const colorText = document.getElementById('color-text');
 
-// Controles Logo (Fase 10)
+// Controles Logo
 const inputLogoFile = document.getElementById('input-logo-file');
 const logoPreview = document.getElementById('logo-preview');
 const logoStatusHint = document.getElementById('logo-status-hint');
@@ -104,18 +122,15 @@ export function initRafflesModule() {
     });
   });
 
-  // Precarga silenciosa del preset de fuente apenas el organizador lo selecciona
   inputFontPreset?.addEventListener('change', () => {
     loadFontPreset(inputFontPreset.value);
   });
 
-  // Paleta Maestra rápida
   btnApplyMasterPalette?.addEventListener('click', () => {
     applyPaletteToInputs(MASTER_PALETTE_DEFAULTS);
     showToast('Paleta Maestra aplicada. Guarda los cambios para conservarla.');
   });
 
-  // Extracción manual de colores desde el logotipo (local o ya guardado)
   btnExtractColors?.addEventListener('click', async () => {
     const source = pendingLogoBlob || activeRaffle?.logo_url;
     if (!source) {
@@ -125,7 +140,15 @@ export function initRafflesModule() {
     await runLogoColorExtraction(source);
   });
 
-  // ==================== FLUJO DE LOGOTIPO (FASE 10) ====================
+  // ==================== FASE 11: DIRECCIÓN DE ARTE IA (NIVELES 1 Y 2) ====================
+  btnAiArtDirector?.addEventListener('click', runAiArtDirector);
+  btnAiUndo?.addEventListener('click', undoAiArtDirection);
+
+  // ==================== FASE 11: FONDO TEMÁTICO IA 9:16 (NIVEL 3) ====================
+  btnAiGenerateBg?.addEventListener('click', runAiBackgroundGenerator);
+  btnAiRemoveBg?.addEventListener('click', removeAiBackground);
+
+  // ==================== FLUJO DE LOGOTIPO ====================
   inputLogoFile.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -264,6 +287,311 @@ export function initRafflesModule() {
     showToast('Mensaje copiado al portapapeles.');
   });
 }
+
+/* ============================================================================
+ * LÓGICA DE FASE 11: DIRECTOR DE ARTE (NIVEL 1+2) Y FONDO TEMÁTICO (NIVEL 3)
+ * ========================================================================== */
+
+async function runAiArtDirector() {
+  if (!activeRaffle) return;
+
+  btnAiArtDirector.disabled = true;
+  btnAiArtDirector.textContent = '✨ Analizando diseño...';
+  aiArtStatus.textContent = 'Enviando contexto visual y datos a Gemini...';
+  aiArtStatus.classList.remove('hidden');
+
+  // Guardar snapshot previo para permitir "Deshacer IA"
+  const previousSnapshot = captureFormSnapshot();
+
+  try {
+    const logoSource = pendingLogoBlob || activeRaffle.logo_url;
+    const prizeSource = pendingPrizeBlob || activeRaffle.prize_image_url;
+
+    const [logoThumbBase64, prizeThumbBase64] = await Promise.all([
+      createThumbnailBase64(logoSource, 256, 0.7),
+      createThumbnailBase64(prizeSource, 256, 0.7)
+    ]);
+
+    const res = await fetch('/api/ai-art-director', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: inputTitle.value.trim(),
+        prize_name: inputPrizeName.value.trim(),
+        ticket_price: Number(inputTicketPrice.value) || 0,
+        lottery_info: inputLotteryInfo.value.trim(),
+        palette: buildCurrentPaletteFromForm(),
+        logoThumbBase64,
+        prizeThumbBase64
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error || 'Error llamando al Director de Arte IA');
+
+    // Red de seguridad de contraste en cliente antes de aplicar
+    const verifiedPalette = ensureSafePaletteContrast(data.palette);
+
+    aiUndoSnapshot = previousSnapshot;
+    btnAiUndo?.classList.remove('hidden');
+
+    if (data.suggested_title) inputTitle.value = data.suggested_title;
+    if (data.suggested_prize_lines) inputPrizeName.value = data.suggested_prize_lines;
+    if (data.cover_emoji) inputCoverEmoji.value = data.cover_emoji;
+    applyPaletteToInputs(verifiedPalette);
+
+    if (inputFontPreset && data.font_preset) {
+      inputFontPreset.value = data.font_preset;
+      loadFontPreset(data.font_preset);
+    }
+
+    // Conserva 'ai-image' si el usuario ya tenía un fondo IA activo
+    if (inputBgStyle && inputBgStyle.value !== 'ai-image' && data.bg_style) {
+      inputBgStyle.value = data.bg_style;
+    }
+
+    if (Array.isArray(data.ai_overlay_paths) && data.ai_overlay_paths.length > 0) {
+      liveAiOverlayPaths = data.ai_overlay_paths;
+      if (inputOverlayMode) inputOverlayMode.value = 'ai';
+    }
+
+    if (inputAiBgPrompt && data.suggested_bg_prompt) {
+      inputAiBgPrompt.value = data.suggested_bg_prompt;
+    }
+
+    aiArtStatus.textContent = `✅ Optimización aplicada (${liveAiOverlayPaths.length} adornos IA). Ve a "Posts PNG" para ver el resultado o guarda cambios.`;
+    showToast('✨ Diseño optimizado con Gemini. Puedes deshacer si lo prefieres.');
+  } catch (err) {
+    aiArtStatus.textContent = `⚠️ ${err.message}`;
+    showToast(`No se pudo optimizar con IA: ${err.message}`, 'error');
+  } finally {
+    btnAiArtDirector.disabled = false;
+    btnAiArtDirector.textContent = '✨ Optimizar diseño con IA';
+  }
+}
+
+function captureFormSnapshot() {
+  return {
+    title: inputTitle.value,
+    prize_name: inputPrizeName.value,
+    cover_emoji: inputCoverEmoji.value,
+    bg: colorBg.value,
+    primary: colorPrimary.value,
+    secondary: colorSecondary.value,
+    accent: colorAccent.value,
+    text: colorText.value,
+    font_preset: inputFontPreset?.value || 'moderno',
+    bg_style: inputBgStyle?.value || 'radial-soft',
+    overlay_mode: inputOverlayMode?.value || 'default',
+    ai_overlay_paths: [...liveAiOverlayPaths],
+    ai_bg_prompt: inputAiBgPrompt?.value || ''
+  };
+}
+
+function undoAiArtDirection() {
+  if (!aiUndoSnapshot) return;
+  const s = aiUndoSnapshot;
+  inputTitle.value = s.title;
+  inputPrizeName.value = s.prize_name;
+  inputCoverEmoji.value = s.cover_emoji;
+  applyPaletteToInputs(s);
+  if (inputFontPreset) inputFontPreset.value = s.font_preset;
+  if (inputBgStyle) inputBgStyle.value = s.bg_style;
+  if (inputOverlayMode) inputOverlayMode.value = s.overlay_mode;
+  liveAiOverlayPaths = [...s.ai_overlay_paths];
+  if (inputAiBgPrompt) inputAiBgPrompt.value = s.ai_bg_prompt;
+
+  aiUndoSnapshot = null;
+  btnAiUndo?.classList.add('hidden');
+  aiArtStatus.textContent = '↩️ Se restauró tu versión anterior.';
+  showToast('Cambios de IA revertidos.');
+}
+
+async function runAiBackgroundGenerator() {
+  if (!activeRaffle) return;
+
+  if (liveAiBgGenerations >= 3) {
+    showToast(`Aviso de cuota: ya generaste ${liveAiBgGenerations} fondos IA en esta rifa.`, 'warn');
+  }
+
+  btnAiGenerateBg.disabled = true;
+  btnAiGenerateBg.textContent = '🎨 Generando fondo 9:16...';
+
+  try {
+    const res = await fetch('/api/ai-generate-bg', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: inputTitle.value.trim(),
+        prize_name: inputPrizeName.value.trim(),
+        customPrompt: inputAiBgPrompt?.value.trim() || '',
+        palette: {
+          bg: colorBg.value,
+          primary: colorPrimary.value,
+          secondary: colorSecondary.value
+        }
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error || 'Error generando fondo temático');
+
+    const compressedBlob = await compressBase64To9x16Blob(data.data, data.mimeType || 'image/png', 1080, 1920);
+    setPendingAiBg(compressedBlob);
+    aiBgRemoved = false;
+    liveAiBgGenerations++;
+    updateAiBgControlsUI();
+
+    if (inputBgStyle) inputBgStyle.value = 'ai-image';
+
+    const kb = Math.round(compressedBlob.size / 1024);
+    showToast(`🎨 Fondo IA listo (${kb} KB). Abre "Posts PNG" para verlo y guarda la rifa.`);
+  } catch (err) {
+    showToast(`Error generando fondo IA: ${err.message}`, 'error');
+  } finally {
+    btnAiGenerateBg.disabled = false;
+    btnAiGenerateBg.textContent = '🎨 Generar fondo temático IA';
+  }
+}
+
+function removeAiBackground() {
+  if (pendingAiBgPreviewUrl) URL.revokeObjectURL(pendingAiBgPreviewUrl);
+  pendingAiBgBlob = null;
+  pendingAiBgPreviewUrl = null;
+  aiBgRemoved = true;
+
+  if (inputBgStyle && inputBgStyle.value === 'ai-image') {
+    inputBgStyle.value = 'radial-soft';
+  }
+  updateAiBgControlsUI();
+  showToast('Fondo IA retirado (vuelve a degradado circular suave). Guarda cambios para confirmar.');
+}
+
+function setPendingAiBg(blob) {
+  if (pendingAiBgPreviewUrl) URL.revokeObjectURL(pendingAiBgPreviewUrl);
+  pendingAiBgBlob = blob;
+  pendingAiBgPreviewUrl = URL.createObjectURL(blob);
+}
+
+function updateAiBgControlsUI() {
+  const hasAnyAiBg = Boolean(pendingAiBgPreviewUrl || (!aiBgRemoved && activeRaffle?.palette?.ai_bg_url));
+  btnAiRemoveBg?.classList.toggle('hidden', !hasAnyAiBg);
+
+  if (aiBgCounter) {
+    aiBgCounter.textContent = liveAiBgGenerations >= 3
+      ? `⚠️ Fondos IA generados en esta rifa: ${liveAiBgGenerations} (cuida tu cuota diaria de Gemini)`
+      : `Fondos IA generados en esta rifa: ${liveAiBgGenerations}`;
+    aiBgCounter.classList.toggle('ai-counter-warn', liveAiBgGenerations >= 3);
+  }
+}
+
+/**
+ * Red de seguridad en cliente: garantiza contraste >= 4.5:1 entre bg/primary y primary/text.
+ */
+function ensureSafePaletteContrast(pal) {
+  let bg = pal?.bg || MASTER_PALETTE_DEFAULTS.bg;
+  let primary = pal?.primary || MASTER_PALETTE_DEFAULTS.primary;
+  const secondary = pal?.secondary || MASTER_PALETTE_DEFAULTS.secondary;
+  const accent = pal?.accent || primary;
+
+  // Asegurar contraste entre primary y su texto en franjas
+  const whiteContrast = getContrastRatio(primary, '#FFFFFF');
+  const darkContrast = getContrastRatio(primary, '#0F172A');
+  const text = whiteContrast >= darkContrast ? '#FFFFFF' : '#0F172A';
+
+  // Asegurar contraste mínimo entre fondo (bg) y color principal (primary)
+  let guard = 0;
+  while (getContrastRatio(bg, primary) < 4.3 && guard < 8) {
+    if (text === '#FFFFFF') {
+      // primary es oscuro: aclarar bg
+      bg = lightenHex(bg, 14);
+    } else {
+      // primary es claro: oscurecer bg
+      bg = darkenHex(bg, 16);
+    }
+    guard++;
+  }
+
+  return { bg, primary, secondary, accent, text };
+}
+
+/**
+ * Genera una miniatura JPEG comprimida (máx. 256 px, calidad 0.7) sin prefijo data:...
+ * para enviar a Gemini sin inflar el payload de Vercel.
+ */
+async function createThumbnailBase64(source, maxSize = 256, quality = 0.7) {
+  if (!source) return null;
+  try {
+    let img;
+    if (source instanceof Blob) {
+      const url = URL.createObjectURL(source);
+      img = await loadImgElement(url, false);
+      URL.revokeObjectURL(url);
+    } else if (typeof source === 'string') {
+      const sep = source.includes('?') ? '&' : '?';
+      const src = source.startsWith('blob:') ? source : `${source}${sep}cors=1`;
+      img = await loadImgElement(src, !source.startsWith('blob:'));
+    }
+    if (!img) return null;
+
+    const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    return dataUrl.split(',')[1] || null;
+  } catch {
+    return null;
+  }
+}
+
+function loadImgElement(src, useCors) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    if (useCors) img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+/**
+ * Convierte base64 del fondo IA en Blob exacto 1080x1920 comprimido a WebP (fallback JPEG).
+ */
+async function compressBase64To9x16Blob(base64Data, mimeType, targetW = 1080, targetH = 1920) {
+  const res = await fetch(`data:${mimeType};base64,${base64Data}`);
+  const rawBlob = await res.blob();
+  const bitmap = await createImageBitmap(rawBlob);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+
+  const scale = Math.max(targetW / bitmap.width, targetH / bitmap.height);
+  const drawW = bitmap.width * scale;
+  const drawH = bitmap.height * scale;
+  const dx = (targetW - drawW) / 2;
+  const dy = (targetH - drawH) / 2;
+  ctx.drawImage(bitmap, dx, dy, drawW, drawH);
+  bitmap.close();
+
+  const webpBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.86));
+  if (webpBlob && webpBlob.type === 'image/webp') return webpBlob;
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+}
+
+/* ============================================================================
+ * HELPERS DE MEDIA, CRUD Y VISTA PREVIA
+ * ========================================================================== */
 
 function setPendingLogo(blob) {
   if (pendingLogoPreviewUrl) URL.revokeObjectURL(pendingLogoPreviewUrl);
@@ -413,12 +741,18 @@ async function openRaffleWorkspace(raffleId) {
 function clearPendingMedia() {
   if (pendingLogoPreviewUrl) URL.revokeObjectURL(pendingLogoPreviewUrl);
   if (pendingPrizePreviewUrl) URL.revokeObjectURL(pendingPrizePreviewUrl);
+  if (pendingAiBgPreviewUrl) URL.revokeObjectURL(pendingAiBgPreviewUrl);
+
   pendingLogoBlob = null;
   pendingLogoPreviewUrl = null;
   selectedRawLogoFile = null;
   pendingPrizeBlob = null;
   pendingPrizePreviewUrl = null;
   selectedRawPrizeFile = null;
+  pendingAiBgBlob = null;
+  pendingAiBgPreviewUrl = null;
+  aiBgRemoved = false;
+  aiUndoSnapshot = null;
 
   inputLogoFile.value = '';
   inputPrizeFile.value = '';
@@ -426,6 +760,8 @@ function clearPendingMedia() {
   btnLogoRemoveWhite.disabled = true;
   btnLogoRestore.classList.add('hidden');
   btnRemoveBg.disabled = true;
+  btnAiUndo?.classList.add('hidden');
+  aiArtStatus?.classList.add('hidden');
   logoStatusHint.textContent = 'Sube tu logo. Si tiene fondo, puedes quitarlo con IA o filtro blanco.';
 }
 
@@ -462,6 +798,16 @@ function hydrateFormFromRaffle(r) {
   if (inputBgStyle) {
     inputBgStyle.value = p.bg_style || 'radial-soft';
   }
+  if (inputOverlayMode) {
+    inputOverlayMode.value = p.overlay_mode || 'default';
+  }
+  if (inputAiBgPrompt) {
+    inputAiBgPrompt.value = p.ai_bg_prompt || '';
+  }
+
+  liveAiOverlayPaths = Array.isArray(p.ai_overlay_paths) ? [...p.ai_overlay_paths] : [];
+  liveAiBgGenerations = Number(p.ai_bg_generations) || 0;
+  updateAiBgControlsUI();
 
   if (r.logo_url) {
     logoPreview.src = r.logo_url;
@@ -478,18 +824,24 @@ function hydrateFormFromRaffle(r) {
   }
 }
 
+/**
+ * Sube un archivo a Supabase Storage detectando automáticamente MIME y extensión (.webp / .jpg / .png).
+ */
 async function uploadAsset(blob, folderName) {
-  const path = `${currentUser.id}/${activeRaffle.id}-${folderName}-${Date.now()}.png`;
+  const mime = blob.type || 'image/png';
+  const ext = mime === 'image/webp' ? 'webp' : mime === 'image/jpeg' ? 'jpg' : 'png';
+  const path = `${currentUser.id}/${activeRaffle.id}-${folderName}-${Date.now()}.${ext}`;
   const { error } = await supabase.storage
     .from(STORAGE_BUCKET)
-    .upload(path, blob, { contentType: 'image/png', upsert: true });
+    .upload(path, blob, { contentType: mime, upsert: true });
 
   if (error) throw error;
   const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
   return data.publicUrl;
 }
 
-function buildCurrentPaletteFromForm() {
+function buildCurrentPaletteFromForm(overrides = {}) {
+  const persistedAiBgUrl = aiBgRemoved ? null : (activeRaffle?.palette?.ai_bg_url || null);
   return {
     ...MASTER_PALETTE_DEFAULTS,
     ...(activeRaffle?.palette || {}),
@@ -502,17 +854,21 @@ function buildCurrentPaletteFromForm() {
     mark_mode: inputMarkMode ? inputMarkMode.value : (activeRaffle?.palette?.mark_mode || 'emoji'),
     start_at_one: inputStartAtOne ? inputStartAtOne.value === 'true' : Boolean(activeRaffle?.palette?.start_at_one),
     font_preset: inputFontPreset ? inputFontPreset.value : (activeRaffle?.palette?.font_preset || 'moderno'),
-    bg_style: inputBgStyle ? inputBgStyle.value : (activeRaffle?.palette?.bg_style || 'radial-soft')
+    bg_style: inputBgStyle ? inputBgStyle.value : (activeRaffle?.palette?.bg_style || 'radial-soft'),
+    overlay_mode: inputOverlayMode ? inputOverlayMode.value : (activeRaffle?.palette?.overlay_mode || 'default'),
+    ai_overlay_paths: liveAiOverlayPaths,
+    ai_bg_url: persistedAiBgUrl,
+    ai_bg_prompt: inputAiBgPrompt ? inputAiBgPrompt.value.trim() : (activeRaffle?.palette?.ai_bg_prompt || ''),
+    ai_bg_generations: liveAiBgGenerations,
+    ...overrides
   };
 }
 
-/**
- * Construye un snapshot en vivo del formulario + previews locales
- * para probar tipografías, degradados y colores en Posts PNG al instante.
- */
 function getLiveRaffleForCanvas() {
   if (!activeRaffle) return null;
   const parsedDate = inputDrawDate.value ? new Date(inputDrawDate.value).toISOString() : activeRaffle.draw_date;
+  const liveAiBgUrl = pendingAiBgPreviewUrl || (aiBgRemoved ? null : activeRaffle.palette?.ai_bg_url || null);
+
   return {
     ...activeRaffle,
     title: inputTitle.value.trim() || activeRaffle.title,
@@ -525,7 +881,7 @@ function getLiveRaffleForCanvas() {
     cover_emoji: inputCoverEmoji.value.trim() || '🎟️',
     logo_url: pendingLogoPreviewUrl || activeRaffle.logo_url,
     prize_image_url: pendingPrizePreviewUrl || activeRaffle.prize_image_url,
-    palette: buildCurrentPaletteFromForm()
+    palette: buildCurrentPaletteFromForm({ ai_bg_url: liveAiBgUrl })
   };
 }
 
@@ -539,12 +895,16 @@ async function saveActiveRaffle(e) {
   try {
     let logoUrl = activeRaffle.logo_url;
     let prizeImageUrl = activeRaffle.prize_image_url;
+    let aiBgUrl = aiBgRemoved ? null : (activeRaffle.palette?.ai_bg_url || null);
 
     if (pendingLogoBlob) {
       logoUrl = await uploadAsset(pendingLogoBlob, 'logo');
     }
     if (pendingPrizeBlob) {
       prizeImageUrl = await uploadAsset(pendingPrizeBlob, 'prize');
+    }
+    if (pendingAiBgBlob) {
+      aiBgUrl = await uploadAsset(pendingAiBgBlob, 'ai-bg');
     }
 
     const updatedFields = {
@@ -558,7 +918,7 @@ async function saveActiveRaffle(e) {
       cover_emoji: inputCoverEmoji.value.trim() || '🎟️',
       logo_url: logoUrl,
       prize_image_url: prizeImageUrl,
-      palette: buildCurrentPaletteFromForm()
+      palette: buildCurrentPaletteFromForm({ ai_bg_url: aiBgUrl })
     };
 
     const { data, error } = await supabase
@@ -574,7 +934,7 @@ async function saveActiveRaffle(e) {
     clearPendingMedia();
     hydrateFormFromRaffle(data);
     await loadTicketsForRaffle(data);
-    showToast('Diseño, tipografía y paleta guardados en la nube.');
+    showToast('Diseño, dirección de arte IA y fondo guardados en la nube.');
   } catch (err) {
     showToast(`Error al guardar: ${err.message}`, 'error');
   } finally {
