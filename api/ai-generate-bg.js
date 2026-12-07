@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     } = req.body || {};
 
     // Usa el mismo modelo gratuito que ai-art-director.js
-    const model = process.env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash';
+   const model = process.env.GEMINI_TEXT_MODEL || 'gemini-3.5-flash-lite';
     const bgHex = palette.bg || '#E2C530';
     const primaryHex = palette.primary || '#003C38';
     const secondaryHex = palette.secondary || '#FFFFFF';
