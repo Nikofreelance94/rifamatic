@@ -26,7 +26,7 @@ export default async function handler(req, res) {
       prizeThumbBase64 = null
     } = req.body || {};
 
-    const model = process.env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash';
+    const model = process.env.GEMINI_TEXT_MODEL || 'gemini-3.5-flash-lite';
 
     const promptText = `
 Eres un Director de Arte Senior especializado en diseño publicitario para redes sociales (Estados de WhatsApp e Historias de Instagram 9:16, lienzo 1080x1920 px).
