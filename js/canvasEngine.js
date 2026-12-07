@@ -1,9 +1,11 @@
 import { formatCurrency, formatDrawDate } from './supabaseClient.js';
+import { resolveRaffleDesign } from './templates.js';
 
 const imageCache = new Map();
+const pathCache = new Map();
 
 /**
- * Carga una imagen respetando CORS para evitar bloqueo de exportación en HTML5 Canvas.
+ * Carga una imagen respetando CORS para permitir la exportación PNG sin bloquear el Canvas.
  */
 export function loadImageCORS(url) {
   if (!url) return Promise.resolve(null);
@@ -17,305 +19,51 @@ export function loadImageCORS(url) {
       resolve(img);
     };
     img.onerror = () => resolve(null);
-    // Evita caché previo sin cabeceras CORS en navegadores móviles
     const sep = url.includes('?') ? '&' : '?';
     img.src = url.startsWith('blob:') ? url : `${url}${sep}cors=1`;
   });
 }
 
+/**
+ * Fuerza la carga de League Spartan y Roboto antes de pintar en Canvas,
+ * incluso si no se utilizan todavía en elementos del DOM.
+ */
+async function ensureFontsLoaded(template) {
+  if (!document.fonts) return;
+  const descriptors = template.fonts?.preload || [];
+  await Promise.allSettled(descriptors.map((desc) => document.fonts.load(desc)));
+  await document.fonts.ready;
+}
+
+/**
+ * Punto de entrada principal (firma compatible con js/raffles.js).
+ */
 export async function renderPost(mode, canvas, raffle, ticketsMap) {
-  const [prizeImg, logoImg] = await Promise.all([
+  const { template, palette } = resolveRaffleDesign(raffle);
+
+  const [, prizeImg, logoImg] = await Promise.all([
+    ensureFontsLoaded(template),
     loadImageCORS(raffle.prize_image_url),
     loadImageCORS(raffle.logo_url)
   ]);
 
+  const ctx = canvas.getContext('2d');
+  canvas.width = template.width;
+  canvas.height = template.height;
+
   const assets = { prizeImg, logoImg };
 
-  if (mode === 'collection') {
-    renderCollectionPost(canvas, raffle, ticketsMap, assets);
-  } else if (mode === 'winner') {
-    renderWinnerPost(canvas, raffle, ticketsMap, assets);
-  } else {
-    renderSalesPost(canvas, raffle, ticketsMap, assets);
-  }
-}
+  // CAPA 1: 01_Fondo
+  drawLayerBackground(ctx, template, palette);
 
-/**
- * POST 1: VENTA (1080x1350 px)
- * Para 100 boletas: Matriz 12x13 (156) - Centro 8x7 (56) = 100 números exactos (00-99)
- * Simetría exacta: 2 columnas a cada lado y 3 filas arriba/abajo.
- */
-export function renderSalesPost(canvas, raffle, ticketsMap, assets) {
-  const ctx = canvas.getContext('2d');
-  canvas.width = 1080;
-  canvas.height = 1350;
+  // CAPA 2: 02_Nucleo_1000x1000 (se dibuja ANTES del marco fijo)
+  drawLayerCore(ctx, mode, template, raffle, palette, ticketsMap);
 
-  const { bg, primary, secondary, accent, text } = getPalette(raffle);
-  drawBaseBackdrop(ctx, canvas.width, canvas.height, bg, primary, accent);
-  drawHeader(ctx, raffle, assets.logoImg, primary, text);
+  // CAPA 3: 03_Marco_Fijo (se dibuja ENCIMA del núcleo para lograr superposición real)
+  drawLayerFixedFrame(ctx, template, raffle, palette, assets);
 
-  const gridX = 56;
-  const gridY = 215;
-  const gridW = 968;
-  const gridH = 940;
-  const gap = 8;
-
-  const total = Number(raffle.total_numbers) || 100;
-
-  if (total === 100) {
-    const cols = 12;
-    const rows = 13;
-    const center = { colStart: 2, colEnd: 9, rowStart: 3, rowEnd: 9 };
-    const cellW = (gridW - gap * (cols - 1)) / cols;
-    const cellH = (gridH - gap * (rows - 1)) / rows;
-
-    let currentNum = 0;
-
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const isCenter =
-          c >= center.colStart && c <= center.colEnd &&
-          r >= center.rowStart && r <= center.rowEnd;
-
-        if (isCenter) continue;
-
-        const x = gridX + c * (cellW + gap);
-        const y = gridY + r * (cellH + gap);
-        drawTicketCell(ctx, x, y, cellW, cellH, currentNum, ticketsMap.get(currentNum), raffle, primary, secondary, text);
-        currentNum++;
-      }
-    }
-
-    // Centro dinámico exacto
-    const centerX = gridX + center.colStart * (cellW + gap);
-    const centerY = gridY + center.rowStart * (cellH + gap);
-    const centerW = (center.colEnd - center.colStart + 1) * cellW + (center.colEnd - center.colStart) * gap;
-    const centerH = (center.rowEnd - center.rowStart + 1) * cellH + (center.rowEnd - center.rowStart) * gap;
-
-    drawDynamicCenterCard(ctx, centerX, centerY, centerW, centerH, raffle, assets.prizeImg, primary, secondary, accent, text);
-  } else {
-    // Diseño adaptativo para rifas de 25 o 50 boletas
-    const heroH = 380;
-    drawDynamicCenterCard(ctx, gridX, gridY, gridW, heroH, raffle, assets.prizeImg, primary, secondary, accent, text);
-
-    const subY = gridY + heroH + 22;
-    const subH = gridH - heroH - 22;
-    const cols = total <= 25 ? 5 : 10;
-    const rows = Math.ceil(total / cols);
-    const cellW = (gridW - gap * (cols - 1)) / cols;
-    const cellH = (subH - gap * (rows - 1)) / rows;
-
-    for (let i = 0; i < total; i++) {
-      const r = Math.floor(i / cols);
-      const c = i % cols;
-      const x = gridX + c * (cellW + gap);
-      const y = subY + r * (cellH + gap);
-      drawTicketCell(ctx, x, y, cellW, cellH, i, ticketsMap.get(i), raffle, primary, secondary, text);
-    }
-  }
-
-  drawFooterBar(ctx, raffle, secondary, primary, text);
-}
-
-/**
- * POST 2: COBRO (1080x1350 px)
- * Alerta de cierre, listado ordenado en columnas de boletas con is_paid = false y medios de pago.
- */
-export function renderCollectionPost(canvas, raffle, ticketsMap, assets) {
-  const ctx = canvas.getContext('2d');
-  canvas.width = 1080;
-  canvas.height = 1350;
-
-  const { bg, primary, secondary, accent, text } = getPalette(raffle);
-  drawBaseBackdrop(ctx, canvas.width, canvas.height, bg, primary, accent);
-  drawHeader(ctx, raffle, assets.logoImg, primary, text);
-
-  // Tarjeta principal de alerta
-  const cardX = 64;
-  const cardY = 225;
-  const cardW = 952;
-  const cardH = 925;
-
-  ctx.fillStyle = secondary;
-  roundRect(ctx, cardX, cardY, cardW, cardH, 28);
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = primary;
-  ctx.stroke();
-
-  // Cintillo superior de alerta
-  ctx.fillStyle = primary;
-  roundRect(ctx, cardX + 180, cardY - 26, cardW - 360, 56, 28);
-  ctx.fill();
-  ctx.fillStyle = '#0F172A';
-  ctx.font = 'bold 28px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('⚠️ RECORDATORIO DE PAGO', canvas.width / 2, cardY + 2);
-
-  // Titular central
-  ctx.fillStyle = text;
-  ctx.font = '900 54px system-ui, sans-serif';
-  ctx.fillText('¡BOLETA SIN PAGAR NO JUEGA!', canvas.width / 2, cardY + 95);
-
-  ctx.fillStyle = primary;
-  ctx.font = 'bold 30px system-ui, sans-serif';
-  ctx.fillText(`Valor: ${formatCurrency(raffle.ticket_price)}  •  Sorteo: ${formatDrawDate(raffle.draw_date)}`, canvas.width / 2, cardY + 152);
-
-  // Listado en columnas de números pendientes (is_paid === false)
-  const unpaid = Array.from(ticketsMap.values())
-    .filter((t) => !t.is_paid)
-    .sort((a, b) => a.ticket_number - b.ticket_number);
-
-  ctx.fillStyle = text;
-  ctx.font = 'bold 28px system-ui, sans-serif';
-  ctx.fillText(
-    unpaid.length > 0
-      ? `Números pendientes por confirmar pago (${unpaid.length}):`
-      : '🎉 ¡Todas las boletas vendidas están al día!',
-    canvas.width / 2,
-    cardY + 225
-  );
-
-  if (unpaid.length > 0) {
-    const cols = 6;
-    const chipW = 128;
-    const chipH = 56;
-    const gapX = 16;
-    const gapY = 14;
-    const totalRowW = cols * chipW + (cols - 1) * gapX;
-    const startX = (canvas.width - totalRowW) / 2;
-    const startY = cardY + 265;
-    const maxVisible = 36;
-
-    unpaid.slice(0, maxVisible).forEach((t, idx) => {
-      const r = Math.floor(idx / cols);
-      const c = idx % cols;
-      const x = startX + c * (chipW + gapX);
-      const y = startY + r * (chipH + gapY);
-
-      ctx.fillStyle = bg;
-      roundRect(ctx, x, y, chipW, chipH, 12);
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = primary;
-      ctx.stroke();
-
-      ctx.fillStyle = text;
-      ctx.font = 'bold 28px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`#${String(t.ticket_number).padStart(2, '0')}`, x + chipW / 2, y + chipH / 2);
-    });
-
-    if (unpaid.length > maxVisible) {
-      ctx.fillStyle = primary;
-      ctx.font = 'bold 24px system-ui, sans-serif';
-      ctx.fillText(`+ ${unpaid.length - maxVisible} números adicionales pendientes`, canvas.width / 2, startY + 6 * (chipH + gapY) + 20);
-    }
-  }
-
-  // Bloque inferior de medios de pago
-  const payY = cardY + cardH - 185;
-  ctx.fillStyle = bg;
-  roundRect(ctx, cardX + 36, payY, cardW - 72, 145, 18);
-  ctx.fill();
-
-  ctx.fillStyle = accent;
-  ctx.font = 'bold 26px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('💳 MEDIOS DE PAGO AUTORIZADOS', canvas.width / 2, payY + 38);
-
-  ctx.fillStyle = text;
-  ctx.font = '600 26px system-ui, sans-serif';
-  drawWrappedText(ctx, raffle.payment_info || 'Solicita los datos de transferencia por interno.', canvas.width / 2, payY + 84, cardW - 130, 34, 2);
-
-  drawFooterBar(ctx, raffle, secondary, primary, text);
-}
-
-/**
- * POST 3: GANADOR (1080x1350 px)
- * Anuncio oficial con paleta, logotipo, foto del premio recortada, número gigante y ganador.
- */
-export function renderWinnerPost(canvas, raffle, ticketsMap, assets) {
-  const ctx = canvas.getContext('2d');
-  canvas.width = 1080;
-  canvas.height = 1350;
-
-  const { bg, primary, secondary, accent, text } = getPalette(raffle);
-  drawBaseBackdrop(ctx, canvas.width, canvas.height, bg, primary, accent);
-
-  // Confeti geométrico decorativo
-  const dots = [
-    [130, 260, 14, primary], [940, 290, 18, accent], [190, 620, 10, accent],
-    [890, 640, 12, primary], [140, 960, 16, primary], [930, 980, 14, accent],
-    [270, 210, 10, text], [810, 220, 10, text]
-  ];
-  dots.forEach(([x, y, r, color]) => {
-    ctx.save();
-    ctx.globalAlpha = 0.65;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  });
-
-  drawHeader(ctx, raffle, assets.logoImg, primary, text);
-
-  // Badge superior
-  ctx.fillStyle = accent;
-  roundRect(ctx, 290, 215, 500, 62, 31);
-  ctx.fill();
-  ctx.fillStyle = '#052E16';
-  ctx.font = '900 30px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('🏆 ¡TENEMOS GANADOR!', canvas.width / 2, 247);
-
-  // Foto del premio sin fondo con resplandor
-  if (assets.prizeImg) {
-    ctx.save();
-    ctx.shadowColor = primary;
-    ctx.shadowBlur = 35;
-    drawImageContain(ctx, assets.prizeImg, 240, 305, 600, 360);
-    ctx.restore();
-  }
-
-  // Tarjeta del número ganador gigante
-  const boxY = 695;
-  ctx.fillStyle = secondary;
-  roundRect(ctx, 110, boxY, 860, 415, 32);
-  ctx.fill();
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = primary;
-  ctx.stroke();
-
-  const winnerNum = raffle.winner_number;
-  const hasWinner = winnerNum !== null && winnerNum !== undefined;
-  const winnerStr = hasWinner ? String(winnerNum).padStart(2, '0') : '--';
-  const ticket = hasWinner ? ticketsMap.get(Number(winnerNum)) : null;
-
-  ctx.fillStyle = primary;
-  ctx.font = 'bold 28px system-ui, sans-serif';
-  ctx.fillText('NÚMERO GANADOR OFICIAL', canvas.width / 2, boxY + 54);
-
-  ctx.fillStyle = text;
-  ctx.font = '900 156px system-ui, sans-serif';
-  ctx.fillText(`#${winnerStr}`, canvas.width / 2, boxY + 175);
-
-  ctx.fillStyle = accent;
-  ctx.font = 'bold 46px system-ui, sans-serif';
-  const winnerLabel = ticket ? ticket.buyer_name : 'Asigna el ganador en Boletas';
-  drawWrappedText(ctx, winnerLabel, canvas.width / 2, boxY + 295, 780, 50, 1);
-
-  ctx.fillStyle = text;
-  ctx.globalAlpha = 0.85;
-  ctx.font = '600 26px system-ui, sans-serif';
-  drawWrappedText(ctx, `Premio: ${raffle.prize_name}`, canvas.width / 2, boxY + 358, 780, 32, 1);
-  ctx.globalAlpha = 1;
-
-  drawFooterBar(ctx, raffle, secondary, primary, text);
+  // CAPA 4: 04_Overlay (vectores Path2D nativos)
+  drawLayerOverlay(ctx, template, palette);
 }
 
 export function downloadCanvasPNG(canvas, filename) {
@@ -325,148 +73,563 @@ export function downloadCanvasPNG(canvas, filename) {
   link.click();
 }
 
-/* ================== HELPERS DE DIBUJO ================== */
-
-function getPalette(raffle) {
-  const p = raffle.palette || {};
-  return {
-    bg: p.bg || '#0F172A',
-    primary: p.primary || '#F59E0B',
-    secondary: p.secondary || '#1E293B',
-    accent: p.accent || '#10B981',
-    text: p.text || '#F8FAFC'
-  };
+/* ============================================================================
+ * CAPA 1 — 01_Fondo
+ * ========================================================================== */
+function drawLayerBackground(ctx, template, palette) {
+  ctx.fillStyle = palette.bg;
+  ctx.fillRect(0, 0, template.width, template.height);
 }
 
-function drawBaseBackdrop(ctx, w, h, bg, primary, accent) {
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+/* ============================================================================
+ * CAPA 2 — 02_Nucleo_1000x1000 (Venta / Cobro / Ganador)
+ * ========================================================================== */
+function drawLayerCore(ctx, mode, template, raffle, palette, ticketsMap) {
+  const { card, safe } = template.core;
 
-  // Halos sutiles en esquinas
-  const g1 = ctx.createRadialGradient(0, 0, 20, 0, 0, 520);
-  g1.addColorStop(0, hexWithAlpha(primary, 0.22));
-  g1.addColorStop(1, 'transparent');
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, w, h);
+  // Tarjeta blanca 1000x1000 con sombra suave
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.16)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = card.fill;
+  roundRect(ctx, card.x, card.y, card.w, card.h, card.radius);
+  ctx.fill();
+  ctx.restore();
 
-  const g2 = ctx.createRadialGradient(w, h, 20, w, h, 520);
-  g2.addColorStop(0, hexWithAlpha(accent, 0.2));
-  g2.addColorStop(1, 'transparent');
-  ctx.fillStyle = g2;
-  ctx.fillRect(0, 0, w, h);
+  // Despacha el contenido interno dentro de la zona segura 910x910
+  if (mode === 'collection') {
+    renderCollectionCore(ctx, safe, template, raffle, palette, ticketsMap);
+  } else if (mode === 'winner') {
+    renderWinnerCore(ctx, safe, template, raffle, palette, ticketsMap);
+  } else {
+    renderSalesCore(ctx, safe, template, raffle, palette, ticketsMap);
+  }
 }
 
-function drawHeader(ctx, raffle, logoImg, primary, text) {
-  if (logoImg) {
-    drawImageContain(ctx, logoImg, 56, 42, 130, 130);
+/**
+ * NÚCLEO MODO VENTA — Grilla 10x10 exacta (91x91 px) o adaptativa (25 / 50)
+ */
+function renderSalesCore(ctx, safe, template, raffle, palette, ticketsMap) {
+  const total = Number(raffle.total_numbers) || 100;
+  const startAtOne = Boolean(palette.start_at_one);
+  const markMode = palette.mark_mode === 'tint-fill' ? 'tint-fill' : 'emoji';
+  const inkColor = getReadableColorOnWhite(palette.primary);
+
+  let cols = 10;
+  let rows = 10;
+  if (total === 25) {
+    cols = 5;
+    rows = 5;
+  } else if (total === 50) {
+    cols = 10;
+    rows = 5;
+  } else if (total !== 100) {
+    cols = Math.ceil(Math.sqrt(total));
+    rows = Math.ceil(total / cols);
   }
 
-  ctx.textAlign = logoImg ? 'left' : 'center';
-  const titleX = logoImg ? 208 : 540;
-  const maxW = logoImg ? 810 : 940;
+  // Para 100 boletas: 910 / 10 = 91 px exactos sin sobrante
+  const cellSize = Math.min(safe.w / cols, safe.h / rows);
+  const gridW = cellSize * cols;
+  const gridH = cellSize * rows;
+  const originX = safe.x + (safe.w - gridW) / 2;
+  const originY = safe.y + (safe.h - gridH) / 2;
 
-  ctx.fillStyle = text;
-  ctx.font = '900 54px system-ui, sans-serif';
-  ctx.textBaseline = 'middle';
-  drawWrappedText(ctx, (raffle.title || 'Rifa Virtual').toUpperCase(), titleX, 88, maxW, 56, 1);
+  // Borde exterior sutil del tablero
+  ctx.save();
+  ctx.strokeStyle = hexWithAlpha(inkColor, 0.22);
+  ctx.lineWidth = 2;
 
-  ctx.fillStyle = primary;
-  ctx.font = 'bold 27px system-ui, sans-serif';
-  drawWrappedText(ctx, raffle.prize_name || '', titleX, 144, maxW, 32, 1);
-}
+  for (let i = 0; i < total; i++) {
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    const x = originX + c * cellSize;
+    const y = originY + r * cellSize;
+    const ticket = ticketsMap.get(i);
+    const label = formatTicketLabel(i, total, startAtOne);
 
-function drawTicketCell(ctx, x, y, w, h, num, ticket, raffle, primary, secondary, text) {
-  const padLen = raffle.total_numbers > 100 ? 3 : 2;
-  const numStr = String(num).padStart(padLen, '0');
+    // Fondo de celda
+    if (ticket && markMode === 'tint-fill') {
+      ctx.fillStyle = hexWithAlpha(palette.primary, 0.24);
+      ctx.fillRect(x, y, cellSize, cellSize);
+    } else {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(x, y, cellSize, cellSize);
+    }
 
-  ctx.fillStyle = ticket ? primary : secondary;
-  roundRect(ctx, x, y, w, h, 10);
-  ctx.fill();
-
-  if (!ticket) {
-    ctx.strokeStyle = hexWithAlpha(text, 0.14);
+    // Rejilla simétrica
+    ctx.strokeStyle = hexWithAlpha(inkColor, 0.2);
     ctx.lineWidth = 1.5;
-    ctx.stroke();
-  }
+    ctx.strokeRect(x, y, cellSize, cellSize);
 
-  ctx.fillStyle = text;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  if (ticket) {
-    const emojiSize = Math.round(Math.min(w, h) * 0.56);
-    ctx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-    ctx.fillText(raffle.cover_emoji || '🎟️', x + w / 2, y + h / 2 + 2);
-  } else {
-    const fontSize = Math.round(Math.min(w, h) * 0.42);
-    ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
-    ctx.fillText(numStr, x + w / 2, y + h / 2 + 1);
-  }
-}
-
-function drawDynamicCenterCard(ctx, x, y, w, h, raffle, prizeImg, primary, secondary, accent, text) {
-  ctx.fillStyle = secondary;
-  roundRect(ctx, x, y, w, h, 22);
-  ctx.fill();
-
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = primary;
-  ctx.stroke();
-
-  const priceBadgeH = 74;
-  const imgPadding = 18;
-  const imgAreaH = h - priceBadgeH - imgPadding * 2;
-
-  if (prizeImg) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.45)';
-    ctx.shadowBlur = 18;
-    drawImageContain(ctx, prizeImg, x + imgPadding, y + imgPadding, w - imgPadding * 2, imgAreaH);
-    ctx.restore();
-  } else {
-    ctx.fillStyle = hexWithAlpha(text, 0.35);
-    ctx.font = 'bold 28px system-ui, sans-serif';
+    // Contenido centrado
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Sube la foto del premio', x + w / 2, y + imgAreaH / 2 + imgPadding);
+    const cx = x + cellSize / 2;
+    const cy = y + cellSize / 2;
+
+    if (ticket) {
+      if (markMode === 'tint-fill') {
+        // Número tenue detrás del relleno semitransparente
+        const numSize = Math.round(cellSize * 0.36);
+        ctx.font = `700 ${numSize}px ${template.fonts.body}`;
+        ctx.fillStyle = hexWithAlpha(inkColor, 0.34);
+        ctx.fillText(label, cx, cy + 1);
+
+        // Marca sutil diagonal de vendido
+        ctx.strokeStyle = hexWithAlpha(palette.primary, 0.45);
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x + cellSize * 0.2, y + cellSize * 0.8);
+        ctx.lineTo(x + cellSize * 0.8, y + cellSize * 0.2);
+        ctx.stroke();
+      } else {
+        // Emoji centrado simétricamente
+        const emojiSize = Math.round(cellSize * 0.56);
+        ctx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+        ctx.fillStyle = inkColor;
+        ctx.fillText(raffle.cover_emoji || '🎟️', cx, cy + 2);
+      }
+    } else {
+      const numSize = Math.round(cellSize * 0.38);
+      ctx.font = `700 ${numSize}px ${template.fonts.body}`;
+      ctx.fillStyle = inkColor;
+      ctx.fillText(label, cx, cy + 2);
+    }
   }
 
-  // Cinta de precio destacado en la base del centro dinámico
-  const pillW = Math.min(w - 40, 420);
-  const pillX = x + (w - pillW) / 2;
-  const pillY = y + h - priceBadgeH - 12;
-
-  ctx.fillStyle = accent;
-  roundRect(ctx, pillX, pillY, pillW, 64, 32);
-  ctx.fill();
-
-  ctx.fillStyle = '#052E16';
-  ctx.font = '900 32px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(`${formatCurrency(raffle.ticket_price)} el número`, x + w / 2, pillY + 33);
+  // Marco exterior más definido para cerrar las 100 celdas limpiamente
+  ctx.strokeStyle = hexWithAlpha(inkColor, 0.45);
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(originX, originY, gridW, gridH);
+  ctx.restore();
 }
 
-function drawFooterBar(ctx, raffle, secondary, primary, text) {
-  const y = 1185;
-  const h = 120;
-  ctx.fillStyle = secondary;
-  roundRect(ctx, 56, y, 968, h, 20);
-  ctx.fill();
+/**
+ * NÚCLEO MODO COBRO — Recordatorio, contador y listado en 2 columnas (is_paid === false)
+ */
+function renderCollectionCore(ctx, safe, template, raffle, palette, ticketsMap) {
+  const total = Number(raffle.total_numbers) || 100;
+  const startAtOne = Boolean(palette.start_at_one);
+  const inkColor = getReadableColorOnWhite(palette.primary);
+  const centerX = safe.x + safe.w / 2;
 
+  const unpaid = Array.from(ticketsMap.values())
+    .filter((t) => !t.is_paid)
+    .sort((a, b) => a.ticket_number - b.ticket_number);
+
+  // Titular principal
+  ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = primary;
-  ctx.font = 'bold 26px system-ui, sans-serif';
-  ctx.fillText(
-    `📅 Juega: ${formatDrawDate(raffle.draw_date)}  •  ${raffle.lottery_info || 'Lotería oficial'}`,
-    540,
-    y + 42
+
+  const titleSize = fitFontSize(ctx, 'RECORDATORIO DE PAGO', safe.w - 20, 62, 34, 800, template.fonts.display);
+  ctx.font = `800 ${titleSize}px ${template.fonts.display}`;
+  ctx.fillStyle = inkColor;
+  ctx.fillText('RECORDATORIO DE PAGO', centerX, safe.y + 46);
+
+  // Cintillo de regla + contador
+  const pillW = 680;
+  const pillH = 54;
+  ctx.fillStyle = palette.primary;
+  roundRect(ctx, centerX - pillW / 2, safe.y + 92, pillW, pillH, 27);
+  ctx.fill();
+
+  const subtitle = unpaid.length > 0
+    ? `⚠️ ¡BOLETA SIN PAGAR NO JUEGA! • ${unpaid.length} pendiente${unpaid.length === 1 ? '' : 's'}`
+    : '🎉 ¡TODAS LAS BOLETAS VENDIDAS ESTÁN AL DÍA!';
+  const subSize = fitFontSize(ctx, subtitle, pillW - 36, 26, 18, 700, template.fonts.body);
+  ctx.font = `700 ${subSize}px ${template.fonts.body}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(subtitle, centerX, safe.y + 92 + pillH / 2 + 1);
+
+  if (unpaid.length === 0) {
+    ctx.font = `700 34px ${template.fonts.body}`;
+    ctx.fillStyle = hexWithAlpha(inkColor, 0.75);
+    ctx.fillText('No hay pagos pendientes por confirmar.', centerX, safe.y + safe.h / 2 + 20);
+    ctx.restore();
+    return;
+  }
+
+  // Listado en 2 columnas (número + nombre)
+  const cols = 2;
+  const maxRows = 12; // 24 boletas visibles con excelente legibilidad móvil
+  const maxVisible = cols * maxRows;
+  const colGap = 24;
+  const rowGap = 10;
+  const colW = (safe.w - colGap) / cols;
+  const rowH = 48;
+  const listStartY = safe.y + 178;
+
+  const visibleItems = unpaid.slice(0, maxVisible);
+
+  visibleItems.forEach((ticket, idx) => {
+    const col = idx < maxRows ? 0 : 1;
+    const row = idx % maxRows;
+    const x = safe.x + col * (colW + colGap);
+    const y = listStartY + row * (rowH + rowGap);
+
+    // Fila redondeada
+    ctx.fillStyle = hexWithAlpha(palette.primary, 0.08);
+    roundRect(ctx, x, y, colW, rowH, 12);
+    ctx.fill();
+
+    // Pastilla del número
+    const badgeW = 86;
+    ctx.fillStyle = palette.primary;
+    roundRect(ctx, x + 6, y + 6, badgeW, rowH - 12, 8);
+    ctx.fill();
+
+    const numLabel = `#${formatTicketLabel(ticket.ticket_number, total, startAtOne)}`;
+    ctx.font = `700 24px ${template.fonts.body}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(numLabel, x + 6 + badgeW / 2, y + rowH / 2 + 1);
+
+    // Nombre del comprador truncado limpiamente
+    ctx.textAlign = 'left';
+    ctx.font = `700 24px ${template.fonts.body}`;
+    ctx.fillStyle = inkColor;
+    const truncated = truncateText(ctx, ticket.buyer_name || 'Sin nombre', colW - badgeW - 30);
+    ctx.fillText(truncated, x + badgeW + 18, y + rowH / 2 + 1);
+  });
+
+  // Aviso si existen más pendientes
+  if (unpaid.length > maxVisible) {
+    const remaining = unpaid.length - maxVisible;
+    ctx.textAlign = 'center';
+    ctx.font = `700 26px ${template.fonts.body}`;
+    ctx.fillStyle = inkColor;
+    ctx.fillText(
+      `+ ${remaining} boleta${remaining === 1 ? '' : 's'} adicional${remaining === 1 ? '' : 'es'} pendiente${remaining === 1 ? '' : 's'} por confirmar`,
+      centerX,
+      safe.y + safe.h - 14
+    );
+  }
+
+  ctx.restore();
+}
+
+/**
+ * NÚCLEO MODO GANADOR — Sin repetir foto del premio (ya luce en el marco superior)
+ */
+function renderWinnerCore(ctx, safe, template, raffle, palette, ticketsMap) {
+  const total = Number(raffle.total_numbers) || 100;
+  const startAtOne = Boolean(palette.start_at_one);
+  const inkColor = getReadableColorOnWhite(palette.primary);
+  const centerX = safe.x + safe.w / 2;
+
+  const hasWinner = raffle.winner_number !== null && raffle.winner_number !== undefined;
+  const winnerIdx = hasWinner ? Number(raffle.winner_number) : null;
+  const winnerTicket = hasWinner ? ticketsMap.get(winnerIdx) : null;
+  const winnerLabel = hasWinner ? `#${formatTicketLabel(winnerIdx, total, startAtOne)}` : '#--';
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Cintillo superior "¡TENEMOS GANADOR!"
+  const ribbonW = 660;
+  const ribbonH = 82;
+  const ribbonY = safe.y + 42;
+  ctx.fillStyle = palette.primary;
+  roundRect(ctx, centerX - ribbonW / 2, ribbonY, ribbonW, ribbonH, 41);
+  ctx.fill();
+
+  ctx.font = `800 48px ${template.fonts.display}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('¡TENEMOS GANADOR!', centerX, ribbonY + ribbonH / 2 + 3);
+
+  // Medalla circular grande con el número ganador
+  const medalY = safe.y + 390;
+  const outerR = 205;
+  const innerR = 178;
+
+  // Anillo exterior en color de fondo/acento de la rifa
+  ctx.beginPath();
+  ctx.arc(centerX, medalY, outerR, 0, Math.PI * 2);
+  ctx.fillStyle = palette.bg;
+  ctx.fill();
+
+  // Anillo interior en color primario
+  ctx.beginPath();
+  ctx.arc(centerX, medalY, innerR, 0, Math.PI * 2);
+  ctx.fillStyle = palette.primary;
+  ctx.fill();
+
+  // Aro decorativo blanco punteado sutil
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(centerX, medalY, innerR - 14, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 4;
+  ctx.setLineDash([12, 10]);
+  ctx.stroke();
+  ctx.restore();
+
+  // Etiqueta interna de la medalla
+  ctx.font = `700 24px ${template.fonts.body}`;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.fillText('NÚMERO GANADOR', centerX, medalY - 90);
+
+  // Número gigante auto-ajustado
+  const numSize = fitFontSize(ctx, winnerLabel, innerR * 1.6, 152, 76, 800, template.fonts.display);
+  ctx.font = `800 ${numSize}px ${template.fonts.display}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(winnerLabel, centerX, medalY + 22);
+
+  // Nombre del comprador auto-ajustado
+  const buyerText = winnerTicket
+    ? winnerTicket.buyer_name
+    : hasWinner
+      ? 'Número sin comprador registrado'
+      : 'Asigna el ganador en Boletas';
+
+  const nameSize = fitFontSize(ctx, buyerText, safe.w - 48, 68, 30, 800, template.fonts.display);
+  ctx.font = `800 ${nameSize}px ${template.fonts.display}`;
+  ctx.fillStyle = inkColor;
+  ctx.fillText(buyerText, centerX, safe.y + 685);
+
+  // Línea divisoria decorativa
+  ctx.fillStyle = palette.bg;
+  roundRect(ctx, centerX - 140, safe.y + 742, 280, 8, 4);
+  ctx.fill();
+
+  // Mensaje de cierre
+  const closingMsg = '¡Muchas felicidades y gracias a todos por participar!';
+  const closingSize = fitFontSize(ctx, closingMsg, safe.w - 40, 32, 22, 700, template.fonts.body);
+  ctx.font = `700 ${closingSize}px ${template.fonts.body}`;
+  ctx.fillStyle = hexWithAlpha(inkColor, 0.8);
+  ctx.fillText(closingMsg, centerX, safe.y + 812);
+
+  ctx.restore();
+}
+
+/* ============================================================================
+ * CAPA 3 — 03_Marco_Fijo (Se dibuja ENCIMA del núcleo)
+ * ========================================================================== */
+function drawLayerFixedFrame(ctx, template, raffle, palette, assets) {
+  const f = template.frame;
+
+  // 1. Foto del premio (pisa 41 px sobre el borde superior del núcleo)
+  if (assets.prizeImg) {
+    drawImageContain(ctx, assets.prizeImg, f.prizeBox.x, f.prizeBox.y, f.prizeBox.w, f.prizeBox.h);
+  }
+
+  // 2. Logotipo del organizador
+  if (assets.logoImg) {
+    drawImageContain(ctx, assets.logoImg, f.logoBox.x, f.logoBox.y, f.logoBox.w, f.logoBox.h);
+  }
+
+  // 3. Título principal (League Spartan Bold, contorno blanco 12 px + relleno primary)
+  const titleText = (raffle.title || 'Rifa Virtual').trim();
+  const titleSize = fitFontSize(
+    ctx,
+    titleText,
+    f.title.maxWidth,
+    f.title.maxFontSize,
+    f.title.minFontSize,
+    800,
+    template.fonts.display
   );
 
-  ctx.fillStyle = text;
-  ctx.font = '600 24px system-ui, sans-serif';
-  drawWrappedText(ctx, raffle.payment_info || 'Aparta tu número por WhatsApp', 540, y + 84, 910, 28, 1);
+  ctx.save();
+  ctx.font = `800 ${titleSize}px ${template.fonts.display}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.lineJoin = 'round';
+  ctx.miterLimit = 2;
+  // En Canvas el trazo se centra sobre el borde: 24px de lineWidth produce 12px exteriores visibles
+  ctx.lineWidth = f.title.strokeWidth * 2;
+  ctx.strokeStyle = f.title.strokeColor;
+  ctx.strokeText(titleText, f.title.x, f.title.y);
+  ctx.fillStyle = palette.primary;
+  ctx.fillText(titleText, f.title.x, f.title.y);
+  ctx.restore();
+
+  // 4. Franja fecha y lotería (pisa 29 px el borde inferior de la tarjeta blanca)
+  ctx.save();
+  ctx.fillStyle = palette.primary;
+  ctx.fillRect(f.dateBar.x, f.dateBar.y, f.dateBar.w, f.dateBar.h);
+
+  const datePieces = [`Juega: ${formatDrawDate(raffle.draw_date)}`];
+  if (raffle.lottery_info?.trim()) datePieces.push(raffle.lottery_info.trim());
+  const dateText = datePieces.join('  •  ');
+
+  const dateSize = fitFontSize(
+    ctx,
+    dateText,
+    f.dateBar.maxWidth,
+    f.dateBar.maxFontSize,
+    f.dateBar.minFontSize,
+    700,
+    template.fonts.body
+  );
+  ctx.font = `700 ${dateSize}px ${template.fonts.body}`;
+  ctx.fillStyle = f.dateBar.textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(dateText, template.width / 2, f.dateBar.y + f.dateBar.h / 2 + 1);
+  ctx.restore();
+
+  // 5. Descripción del premio (columna izquierda, hasta 6 renglones)
+  ctx.save();
+  ctx.font = `700 ${f.description.fontSize}px ${template.fonts.body}`;
+  ctx.fillStyle = palette.primary;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  drawWrappedText(
+    ctx,
+    raffle.prize_name || '',
+    f.description.x,
+    f.description.y,
+    f.description.maxWidth,
+    f.description.lineHeight,
+    f.description.maxLines
+  );
+  ctx.restore();
+
+  // 6. Valor de la boleta (columna derecha alineada a x: 1020)
+  ctx.save();
+  ctx.fillStyle = palette.primary;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+
+  const priceText = formatCurrency(raffle.ticket_price);
+  const priceSize = fitFontSize(
+    ctx,
+    priceText,
+    f.price.maxWidth,
+    f.price.maxFontSize,
+    f.price.minFontSize,
+    800,
+    template.fonts.display
+  );
+  ctx.font = `800 ${priceSize}px ${template.fonts.display}`;
+  ctx.fillText(priceText, f.price.x, f.price.valueY);
+
+  const subSize = fitFontSize(
+    ctx,
+    f.price.subtitleText,
+    f.price.maxWidth,
+    f.price.subtitleSize,
+    36,
+    700,
+    template.fonts.display
+  );
+  ctx.font = `700 ${subSize}px ${template.fonts.display}`;
+  ctx.fillText(f.price.subtitleText, f.price.x, f.price.subtitleY);
+  ctx.restore();
+
+  // 7. Franja contacto y pagos (y: 1800, h: 48)
+  ctx.save();
+  ctx.fillStyle = palette.primary;
+  ctx.fillRect(f.contactBar.x, f.contactBar.y, f.contactBar.w, f.contactBar.h);
+
+  const rawContact = (palette.contact_text || raffle.payment_info || 'Aparta tu número por WhatsApp').trim();
+  const contactText = `${f.contactBar.prefix}${rawContact}`;
+  const contactSize = fitFontSize(
+    ctx,
+    contactText,
+    f.contactBar.maxWidth,
+    f.contactBar.maxFontSize,
+    f.contactBar.minFontSize,
+    700,
+    template.fonts.body
+  );
+  ctx.font = `700 ${contactSize}px ${template.fonts.body}`;
+  ctx.fillStyle = f.contactBar.textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(contactText, template.width / 2, f.contactBar.y + f.contactBar.h / 2 + 1);
+  ctx.restore();
+}
+
+/* ============================================================================
+ * CAPA 4 — 04_Overlay (Trazos vectoriales Path2D)
+ * ========================================================================== */
+function drawLayerOverlay(ctx, template, palette) {
+  const paths = template.overlayPaths || [];
+  if (paths.length === 0) return;
+
+  ctx.save();
+  ctx.fillStyle = palette.primary;
+  for (const d of paths) {
+    let p = pathCache.get(d);
+    if (!p) {
+      p = new Path2D(d);
+      pathCache.set(d, p);
+    }
+    ctx.fill(p);
+  }
+  ctx.restore();
+}
+
+/* ============================================================================
+ * UTILIDADES DE TIPOGRAFÍA, COLOR Y GEOMETRÍA
+ * ========================================================================== */
+
+function formatTicketLabel(index, totalNumbers, startAtOne) {
+  if (startAtOne) return String(index + 1);
+  const padLen = totalNumbers > 100 ? 3 : 2;
+  return String(index).padStart(padLen, '0');
+}
+
+function fitFontSize(ctx, text, maxWidth, maxFontSize, minFontSize, weight, fontFamily) {
+  let size = maxFontSize;
+  while (size > minFontSize) {
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+    if (ctx.measureText(text).width <= maxWidth) break;
+    size -= 2;
+  }
+  return size;
+}
+
+function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 6) {
+  const paragraphs = String(text || '').split(/\r?\n/);
+  const lines = [];
+
+  for (const paragraph of paragraphs) {
+    const words = paragraph.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      lines.push('');
+      continue;
+    }
+
+    let current = '';
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width > maxWidth && current) {
+        lines.push(current);
+        current = word;
+        if (lines.length >= maxLines) break;
+      } else {
+        current = candidate;
+      }
+    }
+    if (lines.length < maxLines && current) lines.push(current);
+    if (lines.length >= maxLines) break;
+  }
+
+  lines.slice(0, maxLines).forEach((line, idx) => {
+    const finalLine = idx === maxLines - 1 && lines.length > maxLines
+      ? truncateText(ctx, `${line}...`, maxWidth)
+      : line;
+    ctx.fillText(finalLine, x, y + idx * lineHeight);
+  });
+}
+
+function truncateText(ctx, text, maxWidth) {
+  const str = String(text || '');
+  if (ctx.measureText(str).width <= maxWidth) return str;
+  let cut = str;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) {
+    cut = cut.slice(0, -1);
+  }
+  return `${cut}…`;
 }
 
 function drawImageContain(ctx, img, x, y, maxW, maxH) {
@@ -492,33 +655,25 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 2) {
-  const words = String(text || '').split(/\s+/);
-  let line = '';
-  const lines = [];
-
-  for (const word of words) {
-    const testLine = line ? `${line} ${word}` : word;
-    if (ctx.measureText(testLine).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-      if (lines.length === maxLines - 1) break;
-    } else {
-      line = testLine;
-    }
-  }
-  if (line) lines.push(line);
-
-  lines.slice(0, maxLines).forEach((l, i) => {
-    ctx.fillText(l, x, y + i * lineHeight);
-  });
-}
-
 function hexWithAlpha(hex, alpha) {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return `rgba(245, 158, 11, ${alpha})`;
+  const clean = String(hex || '').replace('#', '');
+  if (clean.length !== 6) return `rgba(0, 60, 56, ${alpha})`;
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/**
+ * Si el color primario es demasiado claro para leerse sobre la tarjeta blanca del núcleo,
+ * usa un tono oscuro de respaldo para garantizar contraste en los números y textos.
+ */
+function getReadableColorOnWhite(hex) {
+  const clean = String(hex || '').replace('#', '');
+  if (clean.length !== 6) return '#003C38';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.72 ? '#0F172A' : hex;
 }

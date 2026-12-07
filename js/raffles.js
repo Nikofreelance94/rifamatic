@@ -2,6 +2,7 @@ import { supabase, STORAGE_BUCKET, showToast, formatCurrency, formatDrawDate } f
 import { processPrizeImage, resizeImageIfNeeded } from './bgRemoval.js';
 import { initTicketsModule, loadTicketsForRaffle, getTicketsMap } from './tickets.js';
 import { renderPost, downloadCanvasPNG } from './canvasEngine.js';
+import { DEFAULT_TEMPLATE_ID, MASTER_PALETTE_DEFAULTS } from './templates.js';
 
 let currentUser = null;
 let rafflesList = [];
@@ -35,6 +36,9 @@ const inputTotalNumbers = document.getElementById('input-total-numbers');
 const inputLotteryInfo = document.getElementById('input-lottery-info');
 const inputPaymentInfo = document.getElementById('input-payment-info');
 const inputCoverEmoji = document.getElementById('input-cover-emoji');
+const inputMarkMode = document.getElementById('input-mark-mode');
+const inputStartAtOne = document.getElementById('input-start-at-one');
+const btnApplyMasterPalette = document.getElementById('btn-apply-master-palette');
 
 const colorBg = document.getElementById('color-bg');
 const colorPrimary = document.getElementById('color-primary');
@@ -82,6 +86,16 @@ export function initRafflesModule() {
     chip.addEventListener('click', () => {
       inputCoverEmoji.value = chip.dataset.emoji;
     });
+  });
+
+  // Botón rápido: Paleta Maestra (#E2C530 / #003C38)
+  btnApplyMasterPalette?.addEventListener('click', () => {
+    colorBg.value = MASTER_PALETTE_DEFAULTS.bg;
+    colorPrimary.value = MASTER_PALETTE_DEFAULTS.primary;
+    colorSecondary.value = MASTER_PALETTE_DEFAULTS.secondary;
+    colorAccent.value = MASTER_PALETTE_DEFAULTS.accent;
+    colorText.value = MASTER_PALETTE_DEFAULTS.text;
+    showToast('Paleta Maestra aplicada. Guarda los cambios para conservarla.');
   });
 
   // Carga local de Logo
@@ -147,11 +161,11 @@ export function initRafflesModule() {
     if (!activeRaffle) return;
     await redrawCurrentPost();
     const slug = activeRaffle.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    downloadCanvasPNG(postCanvas, `rifamatic-${slug}-${activePostMode}.png`);
-    showToast('Imagen PNG descargada.');
+    downloadCanvasPNG(postCanvas, `rifamatic-${slug}-${activePostMode}-9x16.png`);
+    showToast('Imagen PNG (1080×1920) descargada.');
   });
 
-  // Botón opcional de copy para WhatsApp (usa /api/generate-copy o plantilla local)
+  // Botón opcional de copy para WhatsApp
   btnGenerateCopy.addEventListener('click', generateWhatsappCopy);
   btnCopyWhatsapp.addEventListener('click', async () => {
     if (!aiCopyOutput.value.trim()) return;
@@ -229,10 +243,11 @@ async function createNewRaffle() {
       prize_name: 'Premio especial por definir',
       ticket_price: 10000,
       draw_date: defaultDate,
-      lottery_info: 'Últimas dos cifras Lotería Nacional',
+      lottery_info: 'Últimas dos cifras Lotería de Boyacá',
       payment_info: 'Nequi / Daviplata: 300 000 0000',
       total_numbers: 100,
-      cover_emoji: '🎟️'
+      cover_emoji: '🎟️',
+      palette: { ...MASTER_PALETTE_DEFAULTS }
     })
     .select()
     .single();
@@ -242,7 +257,7 @@ async function createNewRaffle() {
     return;
   }
 
-  showToast('Rifa creada. Personaliza el diseño y guarda.');
+  showToast('Rifa creada con la plantilla maestra 9:16.');
   await openRaffleWorkspace(data.id);
 }
 
@@ -287,7 +302,6 @@ function hydrateFormFromRaffle(r) {
   inputPaymentInfo.value = r.payment_info || '';
   inputCoverEmoji.value = r.cover_emoji || '🎟️';
 
-  // Formatear ISO a datetime-local
   if (r.draw_date) {
     const dt = new Date(r.draw_date);
     const localISO = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -295,11 +309,18 @@ function hydrateFormFromRaffle(r) {
   }
 
   const p = r.palette || {};
-  colorBg.value = p.bg || '#0F172A';
-  colorPrimary.value = p.primary || '#F59E0B';
-  colorSecondary.value = p.secondary || '#1E293B';
-  colorAccent.value = p.accent || '#10B981';
-  colorText.value = p.text || '#F8FAFC';
+  colorBg.value = p.bg || MASTER_PALETTE_DEFAULTS.bg;
+  colorPrimary.value = p.primary || MASTER_PALETTE_DEFAULTS.primary;
+  colorSecondary.value = p.secondary || MASTER_PALETTE_DEFAULTS.secondary;
+  colorAccent.value = p.accent || MASTER_PALETTE_DEFAULTS.accent;
+  colorText.value = p.text || MASTER_PALETTE_DEFAULTS.text;
+
+  if (inputMarkMode) {
+    inputMarkMode.value = p.mark_mode === 'tint-fill' ? 'tint-fill' : 'emoji';
+  }
+  if (inputStartAtOne) {
+    inputStartAtOne.value = p.start_at_one ? 'true' : 'false';
+  }
 
   if (r.logo_url) {
     logoPreview.src = r.logo_url;
@@ -347,6 +368,20 @@ async function saveActiveRaffle(e) {
       pendingPrizeBlob = null;
     }
 
+    // Merge seguro: preserva template_id, contact_text y claves reservadas (custom_bg_url, grid_rect)
+    const mergedPalette = {
+      ...MASTER_PALETTE_DEFAULTS,
+      ...(activeRaffle.palette || {}),
+      bg: colorBg.value,
+      primary: colorPrimary.value,
+      secondary: colorSecondary.value,
+      accent: colorAccent.value,
+      text: colorText.value,
+      template_id: activeRaffle.palette?.template_id || DEFAULT_TEMPLATE_ID,
+      mark_mode: inputMarkMode ? inputMarkMode.value : (activeRaffle.palette?.mark_mode || 'emoji'),
+      start_at_one: inputStartAtOne ? inputStartAtOne.value === 'true' : Boolean(activeRaffle.palette?.start_at_one)
+    };
+
     const updatedFields = {
       title: inputTitle.value.trim(),
       prize_name: inputPrizeName.value.trim(),
@@ -358,13 +393,7 @@ async function saveActiveRaffle(e) {
       cover_emoji: inputCoverEmoji.value.trim() || '🎟️',
       logo_url: logoUrl,
       prize_image_url: prizeImageUrl,
-      palette: {
-        bg: colorBg.value,
-        primary: colorPrimary.value,
-        secondary: colorSecondary.value,
-        accent: colorAccent.value,
-        text: colorText.value
-      }
+      palette: mergedPalette
     };
 
     const { data, error } = await supabase
@@ -433,16 +462,20 @@ async function redrawCurrentPost() {
 async function generateWhatsappCopy() {
   if (!activeRaffle) return;
   const ticketsMap = getTicketsMap();
+  const startAtOne = Boolean(activeRaffle.palette?.start_at_one);
   const unpaidNumbers = [];
-  let paidCount = 0;
 
   ticketsMap.forEach((t, num) => {
-    if (t.is_paid) paidCount++;
-    else unpaidNumbers.push(String(num).padStart(2, '0'));
+    if (!t.is_paid) {
+      unpaidNumbers.push(startAtOne ? String(num + 1) : String(num).padStart(2, '0'));
+    }
   });
 
   const availableCount = Math.max(0, activeRaffle.total_numbers - ticketsMap.size);
   const winnerTicket = activeRaffle.winner_number != null ? ticketsMap.get(Number(activeRaffle.winner_number)) : null;
+  const winnerDisplay = activeRaffle.winner_number != null
+    ? (startAtOne ? String(Number(activeRaffle.winner_number) + 1) : String(activeRaffle.winner_number).padStart(2, '0'))
+    : '--';
 
   btnGenerateCopy.disabled = true;
   btnGenerateCopy.textContent = 'Redactando...';
@@ -461,7 +494,7 @@ async function generateWhatsappCopy() {
         paymentInfo: activeRaffle.payment_info,
         availableCount,
         unpaidNumbers,
-        winnerNumber: activeRaffle.winner_number,
+        winnerNumber: winnerDisplay,
         winnerName: winnerTicket?.buyer_name || null
       })
     });
@@ -471,15 +504,14 @@ async function generateWhatsappCopy() {
     aiCopyOutput.value = data.copy;
     showToast('Mensaje generado con Gemini.');
   } catch {
-    // Respaldo instantáneo si aún no activas la API de Gemini
     if (activePostMode === 'sales') {
       aiCopyOutput.value = `🎟️ ¡${activeRaffle.title}! Participa por: ${activeRaffle.prize_name}.\n💰 Valor: ${formatCurrency(activeRaffle.ticket_price)} el número.\n📅 Juega el ${formatDrawDate(activeRaffle.draw_date)} (${activeRaffle.lottery_info || 'Lotería oficial'}).\n🔥 ¡Quedan solo ${availableCount} números disponibles! Escríbeme para apartar el tuyo.`;
     } else if (activePostMode === 'collection') {
       aiCopyOutput.value = `⏰ ¡Atención! Nuestra rifa "${activeRaffle.title}" juega el ${formatDrawDate(activeRaffle.draw_date)}.\nRecuerda: ¡boleta sin pagar no juega!\n💳 Medios de pago: ${activeRaffle.payment_info || 'Escríbeme por interno'}.\nNúmeros pendientes: ${unpaidNumbers.join(', ') || 'Ninguno'}.`;
     } else {
-      aiCopyOutput.value = `🏆 ¡Tenemos ganador en ${activeRaffle.title}!\n🎉 Número ganador: #${String(activeRaffle.winner_number ?? '--').padStart(2, '0')} — ${winnerTicket?.buyer_name || 'Por confirmar'}.\n¡Gracias a todos por participar!`;
+      aiCopyOutput.value = `🏆 ¡Tenemos ganador en ${activeRaffle.title}!\n🎉 Número ganador: #${winnerDisplay} — ${winnerTicket?.buyer_name || 'Por confirmar'}.\n¡Gracias a todos por participar!`;
     }
-    showToast('Plantilla de mensaje lista (activa /api/generate-copy para usar Gemini).', 'warn');
+    showToast('Plantilla de mensaje lista.', 'warn');
   } finally {
     btnGenerateCopy.disabled = false;
     btnGenerateCopy.textContent = '✨ Redactar con IA';
