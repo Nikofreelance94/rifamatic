@@ -1,17 +1,22 @@
 import { supabase, STORAGE_BUCKET, showToast, formatCurrency, formatDrawDate } from './supabaseClient.js';
-import { processPrizeImage, resizeImageIfNeeded } from './bgRemoval.js';
+import { removeImageBackground, hasTransparency, removeWhiteBackground, resizeImageIfNeeded } from './bgRemoval.js';
+import { extractPaletteFromImage } from './colorExtractor.js';
 import { initTicketsModule, loadTicketsForRaffle, getTicketsMap } from './tickets.js';
 import { renderPost, downloadCanvasPNG } from './canvasEngine.js';
-import { DEFAULT_TEMPLATE_ID, MASTER_PALETTE_DEFAULTS } from './templates.js';
+import { DEFAULT_TEMPLATE_ID, MASTER_PALETTE_DEFAULTS, loadFontPreset } from './templates.js';
 
 let currentUser = null;
 let rafflesList = [];
 let activeRaffle = null;
 let activePostMode = 'sales';
 
-// Archivos pendientes de subida al guardar
+// Estado temporal de archivos y previews locales antes de subir a Storage
 let pendingLogoBlob = null;
+let pendingLogoPreviewUrl = null;
+let selectedRawLogoFile = null;
+
 let pendingPrizeBlob = null;
+let pendingPrizePreviewUrl = null;
 let selectedRawPrizeFile = null;
 
 // Vistas
@@ -38,7 +43,10 @@ const inputPaymentInfo = document.getElementById('input-payment-info');
 const inputCoverEmoji = document.getElementById('input-cover-emoji');
 const inputMarkMode = document.getElementById('input-mark-mode');
 const inputStartAtOne = document.getElementById('input-start-at-one');
+const inputFontPreset = document.getElementById('input-font-preset');
+const inputBgStyle = document.getElementById('input-bg-style');
 const btnApplyMasterPalette = document.getElementById('btn-apply-master-palette');
+const btnExtractColors = document.getElementById('btn-extract-colors');
 
 const colorBg = document.getElementById('color-bg');
 const colorPrimary = document.getElementById('color-primary');
@@ -46,8 +54,18 @@ const colorSecondary = document.getElementById('color-secondary');
 const colorAccent = document.getElementById('color-accent');
 const colorText = document.getElementById('color-text');
 
+// Controles Logo (Fase 10)
 const inputLogoFile = document.getElementById('input-logo-file');
 const logoPreview = document.getElementById('logo-preview');
+const logoStatusHint = document.getElementById('logo-status-hint');
+const btnLogoRemoveBg = document.getElementById('btn-logo-remove-bg');
+const btnLogoRemoveWhite = document.getElementById('btn-logo-remove-white');
+const btnLogoRestore = document.getElementById('btn-logo-restore');
+const logoBgProgressWrap = document.getElementById('logo-bg-progress-wrap');
+const logoBgProgressBar = document.getElementById('logo-bg-progress-bar');
+const logoBgProgressText = document.getElementById('logo-bg-progress-text');
+
+// Controles Premio
 const inputPrizeFile = document.getElementById('input-prize-file');
 const prizePreview = document.getElementById('prize-preview');
 const btnRemoveBg = document.getElementById('btn-remove-bg');
@@ -76,49 +94,127 @@ export function initRafflesModule() {
   btnBackDashboard.addEventListener('click', showDashboard);
   btnDeleteRaffle.addEventListener('click', deleteActiveRaffle);
 
-  // Pestañas del espacio de trabajo
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  // Chips de emoji
   document.querySelectorAll('.emoji-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
       inputCoverEmoji.value = chip.dataset.emoji;
     });
   });
 
-  // Botón rápido: Paleta Maestra (#E2C530 / #003C38)
+  // Precarga silenciosa del preset de fuente apenas el organizador lo selecciona
+  inputFontPreset?.addEventListener('change', () => {
+    loadFontPreset(inputFontPreset.value);
+  });
+
+  // Paleta Maestra rápida
   btnApplyMasterPalette?.addEventListener('click', () => {
-    colorBg.value = MASTER_PALETTE_DEFAULTS.bg;
-    colorPrimary.value = MASTER_PALETTE_DEFAULTS.primary;
-    colorSecondary.value = MASTER_PALETTE_DEFAULTS.secondary;
-    colorAccent.value = MASTER_PALETTE_DEFAULTS.accent;
-    colorText.value = MASTER_PALETTE_DEFAULTS.text;
+    applyPaletteToInputs(MASTER_PALETTE_DEFAULTS);
     showToast('Paleta Maestra aplicada. Guarda los cambios para conservarla.');
   });
 
-  // Carga local de Logo
+  // Extracción manual de colores desde el logotipo (local o ya guardado)
+  btnExtractColors?.addEventListener('click', async () => {
+    const source = pendingLogoBlob || activeRaffle?.logo_url;
+    if (!source) {
+      showToast('Primero sube o guarda un logotipo para extraer sus colores.', 'warn');
+      return;
+    }
+    await runLogoColorExtraction(source);
+  });
+
+  // ==================== FLUJO DE LOGOTIPO (FASE 10) ====================
   inputLogoFile.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    pendingLogoBlob = await resizeImageIfNeeded(file, 600);
-    logoPreview.src = URL.createObjectURL(pendingLogoBlob);
-    logoPreview.classList.remove('hidden');
+
+    selectedRawLogoFile = file;
+    const resized = await resizeImageIfNeeded(file, 600);
+    setPendingLogo(resized);
+
+    btnLogoRestore.classList.add('hidden');
+    btnLogoRemoveBg.disabled = false;
+    btnLogoRemoveWhite.disabled = false;
+
+    try {
+      const alreadyTransparent = await hasTransparency(file);
+      if (alreadyTransparent) {
+        logoStatusHint.textContent = '✅ Tu logotipo ya tiene fondo transparente (PNG limpio).';
+        showToast('Tu logotipo ya tiene transparencia: no necesitas ejecutar la IA.');
+        await runLogoColorExtraction(resized);
+      } else {
+        logoStatusHint.textContent = 'Fondo sólido detectado: usa "Quitar fondo IA" o "Quitar fondo blanco".';
+      }
+    } catch {
+      logoStatusHint.textContent = 'Logotipo cargado. Puedes limpiar el fondo si lo deseas.';
+    }
   });
 
-  // Carga local de Foto del Premio
+  btnLogoRemoveBg?.addEventListener('click', async () => {
+    if (!selectedRawLogoFile) return;
+    btnLogoRemoveBg.disabled = true;
+    btnLogoRemoveWhite.disabled = true;
+    logoBgProgressWrap.classList.remove('hidden');
+    logoBgProgressBar.style.width = '5%';
+
+    try {
+      const cutoutBlob = await removeImageBackground(selectedRawLogoFile, (pct, msg) => {
+        logoBgProgressBar.style.width = `${pct}%`;
+        logoBgProgressText.textContent = `${msg} (${pct}%)`;
+      }, 600);
+
+      setPendingLogo(cutoutBlob);
+      btnLogoRestore.classList.remove('hidden');
+      logoStatusHint.textContent = '✨ Fondo del logo recortado con IA.';
+      showToast('Fondo del logotipo eliminado con IA.');
+      await runLogoColorExtraction(cutoutBlob);
+    } catch (err) {
+      showToast(`No se pudo recortar el logo: ${err.message}`, 'error');
+    } finally {
+      btnLogoRemoveBg.disabled = false;
+      btnLogoRemoveWhite.disabled = false;
+      setTimeout(() => logoBgProgressWrap.classList.add('hidden'), 1600);
+    }
+  });
+
+  btnLogoRemoveWhite?.addEventListener('click', async () => {
+    if (!selectedRawLogoFile) return;
+    btnLogoRemoveWhite.disabled = true;
+    try {
+      const cleanBlob = await removeWhiteBackground(selectedRawLogoFile, 42);
+      setPendingLogo(cleanBlob);
+      btnLogoRestore.classList.remove('hidden');
+      logoStatusHint.textContent = '⬜ Fondo blanco removido instantáneamente.';
+      showToast('Fondo blanco eliminado del logotipo.');
+      await runLogoColorExtraction(cleanBlob);
+    } catch (err) {
+      showToast(`Error removiendo fondo blanco: ${err.message}`, 'error');
+    } finally {
+      btnLogoRemoveWhite.disabled = false;
+    }
+  });
+
+  btnLogoRestore?.addEventListener('click', async () => {
+    if (!selectedRawLogoFile) return;
+    const original = await resizeImageIfNeeded(selectedRawLogoFile, 600);
+    setPendingLogo(original);
+    btnLogoRestore.classList.add('hidden');
+    logoStatusHint.textContent = '↩️ Logotipo original restaurado.';
+    showToast('Logotipo original restaurado.');
+  });
+
+  // ==================== FLUJO DE PREMIO ====================
   inputPrizeFile.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     selectedRawPrizeFile = file;
-    pendingPrizeBlob = await resizeImageIfNeeded(file, 1000);
-    prizePreview.src = URL.createObjectURL(pendingPrizeBlob);
-    prizePreview.classList.remove('hidden');
+    const resized = await resizeImageIfNeeded(file, 1000);
+    setPendingPrize(resized);
     btnRemoveBg.disabled = false;
   });
 
-  // Quitar fondo con IA (carga diferida)
   btnRemoveBg.addEventListener('click', async () => {
     if (!selectedRawPrizeFile) return;
     btnRemoveBg.disabled = true;
@@ -126,14 +222,12 @@ export function initRafflesModule() {
     bgProgressBar.style.width = '5%';
 
     try {
-      const cutoutBlob = await processPrizeImage(selectedRawPrizeFile, (pct, msg) => {
+      const cutoutBlob = await removeImageBackground(selectedRawPrizeFile, (pct, msg) => {
         bgProgressBar.style.width = `${pct}%`;
         bgProgressText.textContent = `${msg} (${pct}%)`;
-      });
-      pendingPrizeBlob = cutoutBlob;
-      prizePreview.src = URL.createObjectURL(cutoutBlob);
-      prizePreview.classList.remove('hidden');
-      showToast('Fondo eliminado con éxito. Guarda la rifa para conservar el PNG.');
+      }, 1000);
+      setPendingPrize(cutoutBlob);
+      showToast('Fondo del premio eliminado. Guarda la rifa para conservar el PNG.');
     } catch (err) {
       showToast(`No se pudo recortar el fondo: ${err.message}`, 'error');
     } finally {
@@ -142,10 +236,8 @@ export function initRafflesModule() {
     }
   });
 
-  // Guardar diseño de la rifa
   raffleForm.addEventListener('submit', saveActiveRaffle);
 
-  // Selector de tipo de post
   document.querySelectorAll('.post-mode-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.post-mode-btn').forEach((b) => b.classList.remove('active'));
@@ -160,18 +252,51 @@ export function initRafflesModule() {
   btnDownloadPng.addEventListener('click', async () => {
     if (!activeRaffle) return;
     await redrawCurrentPost();
-    const slug = activeRaffle.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const slug = (inputTitle.value.trim() || activeRaffle.title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
     downloadCanvasPNG(postCanvas, `rifamatic-${slug}-${activePostMode}-9x16.png`);
     showToast('Imagen PNG (1080×1920) descargada.');
   });
 
-  // Botón opcional de copy para WhatsApp
   btnGenerateCopy.addEventListener('click', generateWhatsappCopy);
   btnCopyWhatsapp.addEventListener('click', async () => {
     if (!aiCopyOutput.value.trim()) return;
     await navigator.clipboard.writeText(aiCopyOutput.value);
     showToast('Mensaje copiado al portapapeles.');
   });
+}
+
+function setPendingLogo(blob) {
+  if (pendingLogoPreviewUrl) URL.revokeObjectURL(pendingLogoPreviewUrl);
+  pendingLogoBlob = blob;
+  pendingLogoPreviewUrl = URL.createObjectURL(blob);
+  logoPreview.src = pendingLogoPreviewUrl;
+  logoPreview.classList.remove('hidden');
+}
+
+function setPendingPrize(blob) {
+  if (pendingPrizePreviewUrl) URL.revokeObjectURL(pendingPrizePreviewUrl);
+  pendingPrizeBlob = blob;
+  pendingPrizePreviewUrl = URL.createObjectURL(blob);
+  prizePreview.src = pendingPrizePreviewUrl;
+  prizePreview.classList.remove('hidden');
+}
+
+function applyPaletteToInputs(palette) {
+  colorBg.value = palette.bg || MASTER_PALETTE_DEFAULTS.bg;
+  colorPrimary.value = palette.primary || MASTER_PALETTE_DEFAULTS.primary;
+  colorSecondary.value = palette.secondary || MASTER_PALETTE_DEFAULTS.secondary;
+  colorAccent.value = palette.accent || MASTER_PALETTE_DEFAULTS.accent;
+  colorText.value = palette.text || MASTER_PALETTE_DEFAULTS.text;
+}
+
+async function runLogoColorExtraction(source) {
+  try {
+    const suggested = await extractPaletteFromImage(source);
+    applyPaletteToInputs(suggested);
+    showToast('🪄 Paleta armónica extraída de tu logotipo. Puedes ajustarla manualmente.');
+  } catch (err) {
+    showToast(`No se pudieron extraer colores: ${err.message}`, 'warn');
+  }
 }
 
 export function resetRafflesState() {
@@ -257,7 +382,7 @@ async function createNewRaffle() {
     return;
   }
 
-  showToast('Rifa creada con la plantilla maestra 9:16.');
+  showToast('Rifa creada con identidad inteligente 9:16.');
   await openRaffleWorkspace(data.id);
 }
 
@@ -274,12 +399,7 @@ async function openRaffleWorkspace(raffleId) {
   }
 
   activeRaffle = data;
-  pendingLogoBlob = null;
-  pendingPrizeBlob = null;
-  selectedRawPrizeFile = null;
-  inputLogoFile.value = '';
-  inputPrizeFile.value = '';
-  btnRemoveBg.disabled = true;
+  clearPendingMedia();
 
   hydrateFormFromRaffle(data);
   await loadTicketsForRaffle(data);
@@ -288,6 +408,25 @@ async function openRaffleWorkspace(raffleId) {
   workspaceView.classList.remove('hidden');
   btnBackDashboard.classList.remove('hidden');
   switchTab('design');
+}
+
+function clearPendingMedia() {
+  if (pendingLogoPreviewUrl) URL.revokeObjectURL(pendingLogoPreviewUrl);
+  if (pendingPrizePreviewUrl) URL.revokeObjectURL(pendingPrizePreviewUrl);
+  pendingLogoBlob = null;
+  pendingLogoPreviewUrl = null;
+  selectedRawLogoFile = null;
+  pendingPrizeBlob = null;
+  pendingPrizePreviewUrl = null;
+  selectedRawPrizeFile = null;
+
+  inputLogoFile.value = '';
+  inputPrizeFile.value = '';
+  btnLogoRemoveBg.disabled = true;
+  btnLogoRemoveWhite.disabled = true;
+  btnLogoRestore.classList.add('hidden');
+  btnRemoveBg.disabled = true;
+  logoStatusHint.textContent = 'Sube tu logo. Si tiene fondo, puedes quitarlo con IA o filtro blanco.';
 }
 
 function hydrateFormFromRaffle(r) {
@@ -309,17 +448,19 @@ function hydrateFormFromRaffle(r) {
   }
 
   const p = r.palette || {};
-  colorBg.value = p.bg || MASTER_PALETTE_DEFAULTS.bg;
-  colorPrimary.value = p.primary || MASTER_PALETTE_DEFAULTS.primary;
-  colorSecondary.value = p.secondary || MASTER_PALETTE_DEFAULTS.secondary;
-  colorAccent.value = p.accent || MASTER_PALETTE_DEFAULTS.accent;
-  colorText.value = p.text || MASTER_PALETTE_DEFAULTS.text;
+  applyPaletteToInputs(p);
 
   if (inputMarkMode) {
     inputMarkMode.value = p.mark_mode === 'tint-fill' ? 'tint-fill' : 'emoji';
   }
   if (inputStartAtOne) {
     inputStartAtOne.value = p.start_at_one ? 'true' : 'false';
+  }
+  if (inputFontPreset) {
+    inputFontPreset.value = p.font_preset || 'moderno';
+  }
+  if (inputBgStyle) {
+    inputBgStyle.value = p.bg_style || 'radial-soft';
   }
 
   if (r.logo_url) {
@@ -348,6 +489,46 @@ async function uploadAsset(blob, folderName) {
   return data.publicUrl;
 }
 
+function buildCurrentPaletteFromForm() {
+  return {
+    ...MASTER_PALETTE_DEFAULTS,
+    ...(activeRaffle?.palette || {}),
+    bg: colorBg.value,
+    primary: colorPrimary.value,
+    secondary: colorSecondary.value,
+    accent: colorAccent.value,
+    text: colorText.value,
+    template_id: activeRaffle?.palette?.template_id || DEFAULT_TEMPLATE_ID,
+    mark_mode: inputMarkMode ? inputMarkMode.value : (activeRaffle?.palette?.mark_mode || 'emoji'),
+    start_at_one: inputStartAtOne ? inputStartAtOne.value === 'true' : Boolean(activeRaffle?.palette?.start_at_one),
+    font_preset: inputFontPreset ? inputFontPreset.value : (activeRaffle?.palette?.font_preset || 'moderno'),
+    bg_style: inputBgStyle ? inputBgStyle.value : (activeRaffle?.palette?.bg_style || 'radial-soft')
+  };
+}
+
+/**
+ * Construye un snapshot en vivo del formulario + previews locales
+ * para probar tipografías, degradados y colores en Posts PNG al instante.
+ */
+function getLiveRaffleForCanvas() {
+  if (!activeRaffle) return null;
+  const parsedDate = inputDrawDate.value ? new Date(inputDrawDate.value).toISOString() : activeRaffle.draw_date;
+  return {
+    ...activeRaffle,
+    title: inputTitle.value.trim() || activeRaffle.title,
+    prize_name: inputPrizeName.value.trim(),
+    ticket_price: Number(inputTicketPrice.value) || 0,
+    total_numbers: Number(inputTotalNumbers.value) || 100,
+    draw_date: parsedDate,
+    lottery_info: inputLotteryInfo.value.trim(),
+    payment_info: inputPaymentInfo.value.trim(),
+    cover_emoji: inputCoverEmoji.value.trim() || '🎟️',
+    logo_url: pendingLogoPreviewUrl || activeRaffle.logo_url,
+    prize_image_url: pendingPrizePreviewUrl || activeRaffle.prize_image_url,
+    palette: buildCurrentPaletteFromForm()
+  };
+}
+
 async function saveActiveRaffle(e) {
   e.preventDefault();
   if (!activeRaffle) return;
@@ -361,26 +542,10 @@ async function saveActiveRaffle(e) {
 
     if (pendingLogoBlob) {
       logoUrl = await uploadAsset(pendingLogoBlob, 'logo');
-      pendingLogoBlob = null;
     }
     if (pendingPrizeBlob) {
       prizeImageUrl = await uploadAsset(pendingPrizeBlob, 'prize');
-      pendingPrizeBlob = null;
     }
-
-    // Merge seguro: preserva template_id, contact_text y claves reservadas (custom_bg_url, grid_rect)
-    const mergedPalette = {
-      ...MASTER_PALETTE_DEFAULTS,
-      ...(activeRaffle.palette || {}),
-      bg: colorBg.value,
-      primary: colorPrimary.value,
-      secondary: colorSecondary.value,
-      accent: colorAccent.value,
-      text: colorText.value,
-      template_id: activeRaffle.palette?.template_id || DEFAULT_TEMPLATE_ID,
-      mark_mode: inputMarkMode ? inputMarkMode.value : (activeRaffle.palette?.mark_mode || 'emoji'),
-      start_at_one: inputStartAtOne ? inputStartAtOne.value === 'true' : Boolean(activeRaffle.palette?.start_at_one)
-    };
 
     const updatedFields = {
       title: inputTitle.value.trim(),
@@ -393,7 +558,7 @@ async function saveActiveRaffle(e) {
       cover_emoji: inputCoverEmoji.value.trim() || '🎟️',
       logo_url: logoUrl,
       prize_image_url: prizeImageUrl,
-      palette: mergedPalette
+      palette: buildCurrentPaletteFromForm()
     };
 
     const { data, error } = await supabase
@@ -406,9 +571,10 @@ async function saveActiveRaffle(e) {
     if (error) throw error;
 
     activeRaffle = data;
+    clearPendingMedia();
     hydrateFormFromRaffle(data);
     await loadTicketsForRaffle(data);
-    showToast('Diseño y datos guardados en la nube.');
+    showToast('Diseño, tipografía y paleta guardados en la nube.');
   } catch (err) {
     showToast(`Error al guardar: ${err.message}`, 'error');
   } finally {
@@ -455,14 +621,16 @@ function switchTab(tabName) {
 }
 
 async function redrawCurrentPost() {
-  if (!activeRaffle) return;
-  await renderPost(activePostMode, postCanvas, activeRaffle, getTicketsMap());
+  const liveRaffle = getLiveRaffleForCanvas();
+  if (!liveRaffle) return;
+  await renderPost(activePostMode, postCanvas, liveRaffle, getTicketsMap());
 }
 
 async function generateWhatsappCopy() {
-  if (!activeRaffle) return;
+  const liveRaffle = getLiveRaffleForCanvas();
+  if (!liveRaffle) return;
   const ticketsMap = getTicketsMap();
-  const startAtOne = Boolean(activeRaffle.palette?.start_at_one);
+  const startAtOne = Boolean(liveRaffle.palette?.start_at_one);
   const unpaidNumbers = [];
 
   ticketsMap.forEach((t, num) => {
@@ -471,10 +639,10 @@ async function generateWhatsappCopy() {
     }
   });
 
-  const availableCount = Math.max(0, activeRaffle.total_numbers - ticketsMap.size);
-  const winnerTicket = activeRaffle.winner_number != null ? ticketsMap.get(Number(activeRaffle.winner_number)) : null;
-  const winnerDisplay = activeRaffle.winner_number != null
-    ? (startAtOne ? String(Number(activeRaffle.winner_number) + 1) : String(activeRaffle.winner_number).padStart(2, '0'))
+  const availableCount = Math.max(0, liveRaffle.total_numbers - ticketsMap.size);
+  const winnerTicket = liveRaffle.winner_number != null ? ticketsMap.get(Number(liveRaffle.winner_number)) : null;
+  const winnerDisplay = liveRaffle.winner_number != null
+    ? (startAtOne ? String(Number(liveRaffle.winner_number) + 1) : String(liveRaffle.winner_number).padStart(2, '0'))
     : '--';
 
   btnGenerateCopy.disabled = true;
@@ -486,12 +654,12 @@ async function generateWhatsappCopy() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         mode: activePostMode,
-        title: activeRaffle.title,
-        prize: activeRaffle.prize_name,
-        price: formatCurrency(activeRaffle.ticket_price),
-        drawDate: formatDrawDate(activeRaffle.draw_date),
-        lottery: activeRaffle.lottery_info,
-        paymentInfo: activeRaffle.payment_info,
+        title: liveRaffle.title,
+        prize: liveRaffle.prize_name,
+        price: formatCurrency(liveRaffle.ticket_price),
+        drawDate: formatDrawDate(liveRaffle.draw_date),
+        lottery: liveRaffle.lottery_info,
+        paymentInfo: liveRaffle.payment_info,
         availableCount,
         unpaidNumbers,
         winnerNumber: winnerDisplay,
@@ -505,11 +673,11 @@ async function generateWhatsappCopy() {
     showToast('Mensaje generado con Gemini.');
   } catch {
     if (activePostMode === 'sales') {
-      aiCopyOutput.value = `🎟️ ¡${activeRaffle.title}! Participa por: ${activeRaffle.prize_name}.\n💰 Valor: ${formatCurrency(activeRaffle.ticket_price)} el número.\n📅 Juega el ${formatDrawDate(activeRaffle.draw_date)} (${activeRaffle.lottery_info || 'Lotería oficial'}).\n🔥 ¡Quedan solo ${availableCount} números disponibles! Escríbeme para apartar el tuyo.`;
+      aiCopyOutput.value = `🎟️ ¡${liveRaffle.title}! Participa por: ${liveRaffle.prize_name}.\n💰 Valor: ${formatCurrency(liveRaffle.ticket_price)} el número.\n📅 Juega el ${formatDrawDate(liveRaffle.draw_date)} (${liveRaffle.lottery_info || 'Lotería oficial'}).\n🔥 ¡Quedan solo ${availableCount} números disponibles! Escríbeme para apartar el tuyo.`;
     } else if (activePostMode === 'collection') {
-      aiCopyOutput.value = `⏰ ¡Atención! Nuestra rifa "${activeRaffle.title}" juega el ${formatDrawDate(activeRaffle.draw_date)}.\nRecuerda: ¡boleta sin pagar no juega!\n💳 Medios de pago: ${activeRaffle.payment_info || 'Escríbeme por interno'}.\nNúmeros pendientes: ${unpaidNumbers.join(', ') || 'Ninguno'}.`;
+      aiCopyOutput.value = `⏰ ¡Atención! Nuestra rifa "${liveRaffle.title}" juega el ${formatDrawDate(liveRaffle.draw_date)}.\nRecuerda: ¡boleta sin pagar no juega!\n💳 Medios de pago: ${liveRaffle.payment_info || 'Escríbeme por interno'}.\nNúmeros pendientes: ${unpaidNumbers.join(', ') || 'Ninguno'}.`;
     } else {
-      aiCopyOutput.value = `🏆 ¡Tenemos ganador en ${activeRaffle.title}!\n🎉 Número ganador: #${winnerDisplay} — ${winnerTicket?.buyer_name || 'Por confirmar'}.\n¡Gracias a todos por participar!`;
+      aiCopyOutput.value = `🏆 ¡Tenemos ganador en ${liveRaffle.title}!\n🎉 Número ganador: #${winnerDisplay} — ${winnerTicket?.buyer_name || 'Por confirmar'}.\n¡Gracias a todos por participar!`;
     }
     showToast('Plantilla de mensaje lista.', 'warn');
   } finally {
