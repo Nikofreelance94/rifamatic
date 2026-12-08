@@ -1,53 +1,69 @@
 /**
- * RIFAMATIC — Extractor nativo de paleta desde logotipo + utilidades de color (Fase 10)
- * 100% client-side sin librerías externas.
+ * RIFAMATIC — Extractor nativo de paleta combinada (Logo + Premio) + contraste (Fase 12)
  */
 
 export async function extractPaletteFromImage(source) {
-  const img = await resolveDrawableImage(source);
-  if (!img) throw new Error('No se pudo leer la imagen del logotipo.');
+  return extractPaletteFromImages([source]);
+}
+
+/**
+ * Analiza una o más imágenes (ej. [logoSource, prizeSource]) en canvas temporales 64x64,
+ * fusiona sus píxeles dominantes ignorando transparencia y neutros puros,
+ * y construye una paleta armónica de 5 colores con contraste garantizado.
+ */
+export async function extractPaletteFromImages(sourcesArray = []) {
+  const validSources = (Array.isArray(sourcesArray) ? sourcesArray : [sourcesArray]).filter(Boolean);
+  if (validSources.length === 0) {
+    throw new Error('Sube un logotipo o la foto del premio para extraer la paleta.');
+  }
+
+  const images = (await Promise.all(validSources.map((src) => resolveDrawableImage(src)))).filter(Boolean);
+  if (images.length === 0) {
+    throw new Error('No se pudieron leer las imágenes para extraer colores.');
+  }
 
   const size = 64;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.clearRect(0, 0, size, size);
-  ctx.drawImage(img, 0, 0, size, size);
 
-  const { data } = ctx.getImageData(0, 0, size, size);
   const buckets = new Map();
   const fallbackBuckets = new Map();
 
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i];
-    const g = data[i + 1];
-    const b = data[i + 2];
-    const a = data[i + 3];
+  // Pondera ligeramente el logo (índice 0 cuando hay 2 imágenes) para preservar identidad de marca
+  images.forEach((img, idx) => {
+    const weight = images.length > 1 ? (idx === 0 ? 1.25 : 1.0) : 1.0;
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(img, 0, 0, size, size);
 
-    // Ignorar píxeles transparentes o semitransparentes de borde
-    if (a < 128) continue;
+    const { data } = ctx.getImageData(0, 0, size, size);
 
-    const { s, l } = rgbToHsl(r, g, b);
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const a = data[i + 3];
 
-    // Cuantización en pasos de 24 para agrupar tonos cercanos
-    const qr = Math.min(255, Math.round(r / 24) * 24);
-    const qg = Math.min(255, Math.round(g / 24) * 24);
-    const qb = Math.min(255, Math.round(b / 24) * 24);
-    const key = `${qr},${qg},${qb}`;
+      if (a < 128) continue;
 
-    // Guardar también un respaldo por si el logo es 100% monocromático/oscuro
-    if (l < 0.92) {
-      accumulateBucket(fallbackBuckets, key, r, g, b, s);
+      const { s, l } = rgbToHsl(r, g, b);
+      const qr = Math.min(255, Math.round(r / 24) * 24);
+      const qg = Math.min(255, Math.round(g / 24) * 24);
+      const qb = Math.min(255, Math.round(b / 24) * 24);
+      const key = `${qr},${qg},${qb}`;
+
+      if (l < 0.92) {
+        accumulateBucket(fallbackBuckets, key, r, g, b, s, weight);
+      }
+
+      if (l > 0.90 || l < 0.08) continue;
+      if (r > 240 && g > 240 && b > 240) continue;
+      if (r < 18 && g < 18 && b < 18) continue;
+
+      accumulateBucket(buckets, key, r, g, b, s, weight);
     }
-
-    // Descartar casi blancos y casi negros puros
-    if (l > 0.90 || l < 0.08) continue;
-    if (r > 240 && g > 240 && b > 240) continue;
-    if (r < 18 && g < 18 && b < 18) continue;
-
-    accumulateBucket(buckets, key, r, g, b, s);
-  }
+  });
 
   const activeMap = buckets.size > 0 ? buckets : fallbackBuckets;
   if (activeMap.size === 0) {
@@ -60,13 +76,12 @@ export async function extractPaletteFromImage(source) {
     };
   }
 
-  // Ponderar frecuencia junto con saturación para priorizar colores reales de marca
   const ranked = Array.from(activeMap.values())
     .map((entry) => {
-      const r = Math.round(entry.rSum / entry.count);
-      const g = Math.round(entry.gSum / entry.count);
-      const b = Math.round(entry.bSum / entry.count);
-      const avgSat = entry.sSum / entry.count;
+      const r = Math.round(entry.rSum / entry.weightSum);
+      const g = Math.round(entry.gSum / entry.weightSum);
+      const b = Math.round(entry.bSum / entry.weightSum);
+      const avgSat = entry.sSum / entry.weightSum;
       return {
         r,
         g,
@@ -74,17 +89,16 @@ export async function extractPaletteFromImage(source) {
         hex: rgbToHex(r, g, b),
         sat: avgSat,
         lum: getRelativeLuminanceRgb(r, g, b),
-        score: entry.count * (0.45 + avgSat * 1.55)
+        score: entry.weightSum * (0.45 + avgSat * 1.55)
       };
     })
     .sort((a, b) => b.score - a.score);
 
-  // Seleccionar hasta 3 dominantes visualmente distintos
   const dominants = [];
   for (const candidate of ranked) {
-    const isDistinct = dominants.every((d) => colorDistance(d, candidate) >= 58);
+    const isDistinct = dominants.every((d) => colorDistance(d, candidate) >= 56);
     if (isDistinct) dominants.push(candidate);
-    if (dominants.length === 3) break;
+    if (dominants.length === 4) break;
   }
 
   if (dominants.length === 0) dominants.push(ranked[0]);
@@ -92,32 +106,23 @@ export async function extractPaletteFromImage(source) {
   return buildHarmonicPalette(dominants);
 }
 
-function accumulateBucket(map, key, r, g, b, s) {
+function accumulateBucket(map, key, r, g, b, s, weight = 1) {
   let bucket = map.get(key);
   if (!bucket) {
-    bucket = { count: 0, rSum: 0, gSum: 0, bSum: 0, sSum: 0 };
+    bucket = { weightSum: 0, rSum: 0, gSum: 0, bSum: 0, sSum: 0 };
     map.set(key, bucket);
   }
-  bucket.count++;
-  bucket.rSum += r;
-  bucket.gSum += g;
-  bucket.bSum += b;
-  bucket.sSum += s;
+  bucket.weightSum += weight;
+  bucket.rSum += r * weight;
+  bucket.gSum += g * weight;
+  bucket.bSum += b * weight;
+  bucket.sSum += s * weight;
 }
 
-/**
- * Construye una paleta de 5 colores garantizando legibilidad:
- * - primary: tono de marca oscuro/rico con buen contraste frente a texto blanco y frente al fondo.
- * - bg: tono luminoso o vibrante de la marca para destacar el premio y sostener texto en primary.
- * - secondary: tono de acompañamiento (ideal para degradado radial-bicolor).
- * - accent: color más saturado para acentos y medallas.
- * - text: texto óptimo sobre las franjas primary (#FFFFFF o #0F172A).
- */
 function buildHarmonicPalette(dominants) {
   const byLum = [...dominants].sort((a, b) => a.lum - b.lum);
   const bySat = [...dominants].sort((a, b) => b.sat - a.sat);
 
-  // 1. Primario: el dominante más oscuro, oscurecido suavemente si le falta contraste contra blanco
   let primary = byLum[0].hex;
   let guard = 0;
   while (getContrastRatio(primary, '#FFFFFF') < 4.5 && guard < 8) {
@@ -125,12 +130,8 @@ function buildHarmonicPalette(dominants) {
     guard++;
   }
 
-  // 2. Fondo (bg): si hay un dominante más claro/vibrante que contraste con primary, usarlo;
-  // si no, derivar un fondo armónico claro/vibrante a partir del segundo color o del principal.
   let bg = dominants.length > 1 ? byLum[byLum.length - 1].hex : lightenHex(dominants[0].hex, 42);
-
   if (getContrastRatio(bg, primary) < 4.2) {
-    // Probar aclarando el candidato de fondo para lograr un afiche limpio y legible
     let lighter = bg;
     let steps = 0;
     while (getContrastRatio(lighter, primary) < 4.5 && steps < 8) {
@@ -140,19 +141,12 @@ function buildHarmonicPalette(dominants) {
     bg = lighter;
   }
 
-  // 3. Secundario: tono complementario o versión más profunda del fondo (para radial-bicolor)
-  let secondary = dominants.length >= 3
-    ? dominants[1].hex
-    : darkenHex(bg, 28);
-
+  let secondary = dominants.length >= 3 ? dominants[1].hex : darkenHex(bg, 28);
   if (colorDistance(hexToRgb(bg), hexToRgb(secondary)) < 32) {
     secondary = darkenHex(bg, 30);
   }
 
-  // 4. Acento: el color más vibrante detectado
   const accent = bySat[0].hex;
-
-  // 5. Texto sobre franjas primary
   const text = getContrastRatio(primary, '#FFFFFF') >= getContrastRatio(primary, '#0F172A')
     ? '#FFFFFF'
     : '#0F172A';
@@ -160,26 +154,20 @@ function buildHarmonicPalette(dominants) {
   return { bg, primary, secondary, accent, text };
 }
 
-/* ============================================================================
- * UTILIDADES DE COLOR EXPORTADAS (usadas también por canvasEngine.js)
- * ========================================================================== */
-
 export function lightenHex(hex, percent = 18) {
   const { r, g, b } = hexToRgb(hex);
   const f = Math.max(0, Math.min(100, percent)) / 100;
-  const nr = Math.round(r + (255 - r) * f);
-  const ng = Math.round(g + (255 - g) * f);
-  const nb = Math.round(b + (255 - b) * f);
-  return rgbToHex(nr, ng, nb);
+  return rgbToHex(
+    Math.round(r + (255 - r) * f),
+    Math.round(g + (255 - g) * f),
+    Math.round(b + (255 - b) * f)
+  );
 }
 
 export function darkenHex(hex, percent = 22) {
   const { r, g, b } = hexToRgb(hex);
   const f = 1 - Math.max(0, Math.min(100, percent)) / 100;
-  const nr = Math.round(r * f);
-  const ng = Math.round(g * f);
-  const nb = Math.round(b * f);
-  return rgbToHex(nr, ng, nb);
+  return rgbToHex(Math.round(r * f), Math.round(g * f), Math.round(b * f));
 }
 
 export function getRelativeLuminance(hex) {
