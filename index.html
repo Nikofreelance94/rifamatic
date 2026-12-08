@@ -4,9 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Rifamatic: administra rifas virtuales, controla pagos y genera posts profesionales en PNG." />
- 
   <title>Rifamatic — Gestor de Rifas Virtuales</title>
-  
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎟️</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="./styles.css" />
@@ -104,8 +103,7 @@
         <button type="button" class="tab-btn" data-tab="posts" role="tab" aria-selected="false">🖼️ Posts PNG</button>
       </nav>
 
-      <!-- PESTAÑA 1: DISEÑO E IDENTIDAD -->
-    <!-- PESTAÑA 1: DISEÑO E IDENTIDAD (FASE 12) -->
+      <!-- PESTAÑA 1: DISEÑO E IDENTIDAD (FASE 12) -->
       <div id="tab-design" class="tab-panel active">
         <form id="raffle-form" class="design-grid" novalidate>
           <!-- COLUMNA 1: DATOS DEL SORTEO -->
@@ -149,7 +147,6 @@
               <input id="input-lottery-info" type="text" placeholder="Ej. Dos últimas cifras Lotería de Boyacá" />
             </div>
 
-            <!-- Contacto y Pagos (País + 10 dígitos exactos) -->
             <div class="field">
               <label for="input-payment-phone">Contacto y Pagos (celular de 10 dígitos)</label>
               <div class="phone-row">
@@ -179,11 +176,10 @@
             </div>
           </div>
 
-          <!-- COLUMNA 2: IDENTIDAD VISUAL, MODO CANVA Y AUTOMATIZACIÓN IA -->
+          <!-- COLUMNA 2: IDENTIDAD VISUAL Y PLANTILLA -->
           <div class="card stack-md">
             <h3>Identidad visual y plantilla</h3>
 
-            <!-- Selector de Modo de Plantilla -->
             <div class="mode-switcher" role="radiogroup" aria-label="Modo de diseño de plantilla">
               <button type="button" class="mode-option active" data-design-mode="ai-studio">
                 <strong>✨ Diseño IA Rifamatic</strong>
@@ -195,9 +191,8 @@
               </button>
             </div>
 
-            <!-- ===== BLOQUE EXCLUSIVO MODO: DISEÑO IA RIFAMATIC ===== -->
+            <!-- BLOQUE MODO IA RIFAMATIC -->
             <div id="ai-studio-fields" class="stack-md">
-              <!-- Logotipo con limpieza automática al subir -->
               <div class="upload-box">
                 <div class="upload-meta">
                   <label for="input-logo-file"><strong>Logotipo del organizador</strong></label>
@@ -223,7 +218,6 @@
                 </div>
               </div>
 
-              <!-- Foto del premio + IA -->
               <div class="upload-box">
                 <div class="upload-meta">
                   <label for="input-prize-file"><strong>Foto del premio</strong></label>
@@ -246,7 +240,6 @@
                 </div>
               </div>
 
-              <!-- Estilo de fondo y adornos vectoriales -->
               <div class="two-cols">
                 <div class="field">
                   <label for="input-bg-style">Estilo del fondo</label>
@@ -268,7 +261,7 @@
               </div>
             </div>
 
-            <!-- ===== BLOQUE EXCLUSIVO MODO: TRAE TU DISEÑO DE CANVA ===== -->
+            <!-- BLOQUE MODO TRAE TU DISEÑO DE CANVA -->
             <div id="canva-custom-fields" class="canva-panel stack-md hidden">
               <div class="upload-box">
                 <div class="upload-meta">
@@ -321,7 +314,7 @@
               </div>
             </div>
 
-            <!-- ===== CONTROLES COMPARTIDOS (AMBOS MODOS) ===== -->
+            <!-- CONTROLES COMPARTIDOS -->
             <div class="two-cols">
               <div class="field">
                 <label for="input-font-preset">Tipografía según el evento</label>
@@ -342,7 +335,6 @@
               </div>
             </div>
 
-            <!-- Selector compatible con TODOS los emojis del teclado nativo -->
             <div class="field">
               <label for="input-cover-emoji">Emoji para cubrir números vendidos</label>
               <div class="emoji-row">
@@ -367,7 +359,6 @@
               <span class="small muted">Toca el recuadro para elegir cualquier emoji desde el teclado de tu teléfono o PC.</span>
             </div>
 
-            <!-- Paleta personalizada editable (Logo + Premio, sin Paleta Maestra) -->
             <div class="field">
               <div class="row-between palette-header-actions">
                 <label>Paleta personalizada del afiche</label>
@@ -384,225 +375,18 @@
               </div>
             </div>
 
-            <!-- Estado automático de Dirección de Arte + Guardar -->
             <div id="ai-save-status" class="ai-save-banner hidden">
               <span id="ai-save-status-text" class="small"></span>
             </div>
 
             <div class="stack-sm">
               <button id="btn-save-raffle" type="submit" class="btn btn-primary btn-full">
-                💾 Guardar cambios de la rifa
+                💾 Guardar y generar diseño con IA
               </button>
               <button id="btn-ai-undo" type="button" class="btn btn-outline btn-full btn-sm hidden">
                 ↩️ Restaurar versión previa (deshacer ajuste IA)
               </button>
             </div>
-          </div>
-        </form>
-      </div>
-
-            <div class="two-cols">
-              <div class="field">
-                <label for="input-draw-date">Fecha y hora del sorteo</label>
-                <input id="input-draw-date" type="datetime-local" required />
-              </div>
-              <div class="field">
-                <label for="input-lottery-info">Lotería / Regla de juego</label>
-                <input id="input-lottery-info" type="text" placeholder="Ej. Dos últimas cifras Lotería de Boyacá" />
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="input-payment-info">Medios de pago</label>
-              <textarea id="input-payment-info" rows="2" placeholder="Ej. Nequi / Daviplata: 300 000 0000 — Titular: Tu Marca"></textarea>
-            </div>
-          </div>
-
-          <div class="card stack-md">
-            <h3>Identidad visual y fotos</h3>
-
-            <!-- Logotipo con limpieza de fondo y detección de transparencia -->
-            <div class="upload-box">
-              <div class="upload-meta">
-                <label for="input-logo-file"><strong>Logotipo del organizador</strong></label>
-                <p id="logo-status-hint" class="muted small">Sube tu logo. Si tiene fondo, puedes quitarlo con IA o filtro blanco.</p>
-                <input id="input-logo-file" type="file" accept="image/png,image/jpeg,image/webp" />
-                <div class="row-actions">
-                  <button id="btn-logo-remove-bg" type="button" class="btn btn-accent btn-sm" disabled>
-                    ✨ Quitar fondo IA
-                  </button>
-                  <button id="btn-logo-remove-white" type="button" class="btn btn-outline btn-sm" disabled>
-                    ⬜ Quitar fondo blanco
-                  </button>
-                  <button id="btn-logo-restore" type="button" class="btn btn-ghost btn-sm hidden">
-                    ↩️ Restaurar original
-                  </button>
-                </div>
-                <div id="logo-bg-progress-wrap" class="progress-wrap hidden">
-                  <div class="progress-track">
-                    <div id="logo-bg-progress-bar" class="progress-fill" style="width: 0%"></div>
-                  </div>
-                  <span id="logo-bg-progress-text" class="small muted">Preparando IA...</span>
-                </div>
-              </div>
-              <div class="checkerboard-box">
-                <img id="logo-preview" class="thumb-preview hidden" alt="Vista previa logotipo" />
-              </div>
-            </div>
-
-            <!-- Premio + IA -->
-            <div class="upload-box">
-              <div class="upload-meta">
-                <label for="input-prize-file"><strong>Foto del premio</strong></label>
-                <p class="muted small">Sube una foto y quita el fondo con IA directo en tu navegador ($0).</p>
-                <input id="input-prize-file" type="file" accept="image/png,image/jpeg,image/webp" />
-                <div class="row-actions">
-                  <button id="btn-remove-bg" type="button" class="btn btn-accent btn-sm" disabled>
-                    ✨ Quitar fondo con IA
-                  </button>
-                </div>
-                <div id="bg-progress-wrap" class="progress-wrap hidden">
-                  <div class="progress-track">
-                    <div id="bg-progress-bar" class="progress-fill" style="width: 0%"></div>
-                  </div>
-                  <span id="bg-progress-text" class="small muted">Preparando IA...</span>
-                </div>
-              </div>
-              <div class="checkerboard-box">
-                <img id="prize-preview" class="thumb-preview hidden" alt="Vista previa premio" />
-              </div>
-            </div>
-
-            <!-- Emoji de cobertura -->
-            <div class="field">
-              <label for="input-cover-emoji">Emoji para cubrir números vendidos</label>
-              <div class="emoji-row">
-                <input id="input-cover-emoji" type="text" maxlength="4" value="🎟️" class="emoji-input" />
-                <div class="emoji-chips">
-                  <button type="button" class="emoji-chip" data-emoji="🎟️">🎟️</button>
-                  <button type="button" class="emoji-chip" data-emoji="🎅">🎅</button>
-                  <button type="button" class="emoji-chip" data-emoji="⭐">⭐</button>
-                  <button type="button" class="emoji-chip" data-emoji="🎁">🎁</button>
-                  <button type="button" class="emoji-chip" data-emoji="🔥">🔥</button>
-                  <button type="button" class="emoji-chip" data-emoji="✅">✅</button>
-                  <button type="button" class="emoji-chip" data-emoji="💎">💎</button>
-                </div>
-              </div>
-            </div>
-
-         <!-- Configuración del núcleo del tablero (Fase 9.1) -->
-            <div class="two-cols">
-              <div class="field">
-                <label for="input-mark-mode">Estilo de tachado en post</label>
-                <select id="input-mark-mode">
-                  <option value="emoji" selected>Emoji centrado</option>
-                  <option value="tint-fill">Relleno de color semitransparente</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="input-start-at-one">Numeración en el afiche</label>
-                <select id="input-start-at-one">
-                  <option value="false" selected>00 al 99 (Estándar lotería)</option>
-                  <option value="true">1 al 100</option>
-                </select>
-              </div>
-            </div>
-
-           <!-- Tipografía por evento y estilo de fondo (Fases 10 y 11) -->
-            <div class="two-cols">
-              <div class="field">
-                <label for="input-font-preset">Tipografía según el evento</label>
-                <select id="input-font-preset">
-                  <option value="moderno" selected>Emprendimiento / Moderno</option>
-                  <option value="festivo">Navidad / Celebración</option>
-                  <option value="artesanal">Artesanal / Infantil / Mascotas</option>
-                  <option value="impacto">Dinero / Tecnología / Motos</option>
-                  <option value="elegante">Gala / Belleza / Joyería</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="input-bg-style">Estilo del fondo</label>
-                <select id="input-bg-style">
-                  <option value="radial-soft" selected>Degradado circular suave</option>
-                  <option value="radial-bicolor">Degradado circular bicolor</option>
-                  <option value="solid">Fondo sólido</option>
-                  <option value="ai-image">Fondo temático generado con IA (9:16)</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Selector de adornos vectoriales (Capa 4 Path2D) -->
-            <div class="field">
-              <label for="input-overlay-mode">Adornos vectoriales (esquinas y acentos)</label>
-              <select id="input-overlay-mode">
-                <option value="default" selected>Originales del montaje (Illustrator)</option>
-                <option value="ai">Adornos temáticos generados con IA</option>
-                <option value="none">Sin adornos vectoriales</option>
-              </select>
-            </div>
-
-            <!-- Panel de Dirección de Arte IA (Niveles 1, 2 y 3) -->
-            <div class="ai-studio-box stack-sm">
-              <div class="row-between">
-                <div>
-                  <strong>🤖 Dirección de Arte con IA (Gemini)</strong>
-                  <p class="muted small" style="margin: 0.15rem 0 0;">Optimiza textos, paleta, tipografía y adornos sin alterar la grilla 10×10.</p>
-                </div>
-              </div>
-
-              <div class="row-actions">
-                <button id="btn-ai-art-director" type="button" class="btn btn-primary btn-sm">
-                  ✨ Optimizar diseño con IA
-                </button>
-                <button id="btn-ai-undo" type="button" class="btn btn-outline btn-sm hidden">
-                  ↩️ Deshacer IA
-                </button>
-              </div>
-              <p id="ai-art-status" class="ai-status-text small muted hidden"></p>
-
-              <hr class="ai-divider" />
-
-              <div class="field">
-                <label for="input-ai-bg-prompt">Idea para el fondo temático IA 9:16 (opcional)</label>
-                <textarea id="input-ai-bg-prompt" rows="2" placeholder="Ej. Ambiente cálido navideño con destellos dorados suaves y luces bokeh en las esquinas"></textarea>
-              </div>
-
-              <div class="row-actions">
-                <button id="btn-ai-generate-bg" type="button" class="btn btn-accent btn-sm">
-                  🎨 Generar fondo temático IA
-                </button>
-                <button id="btn-ai-remove-bg" type="button" class="btn btn-danger btn-sm hidden">
-                  🗑️ Quitar fondo IA
-                </button>
-              </div>
-              <p id="ai-bg-counter" class="small muted" style="margin: 0;">Fondos IA generados en esta rifa: 0</p>
-            </div>
-
-            <!-- Paleta de 5 colores con extracción inteligente desde logo -->
-            <div class="field">
-              <div class="row-between palette-header-actions">
-                <label>Paleta de colores del afiche</label>
-                <div class="row-actions" style="margin-top: 0;">
-                  <button id="btn-extract-colors" type="button" class="btn btn-accent btn-sm">
-                    🪄 Extraer colores del logo
-                  </button>
-                  <button id="btn-apply-master-palette" type="button" class="btn btn-outline btn-sm">
-                    🎨 Paleta Maestra
-                  </button>
-                </div>
-              </div>
-              <div class="palette-grid">
-                <label class="color-item"><span>Fondo</span><input id="color-bg" type="color" value="#E2C530" /></label>
-                <label class="color-item"><span>Primario</span><input id="color-primary" type="color" value="#003C38" /></label>
-                <label class="color-item"><span>Secundario</span><input id="color-secondary" type="color" value="#FFFFFF" /></label>
-                <label class="color-item"><span>Acento</span><input id="color-accent" type="color" value="#003C38" /></label>
-                <label class="color-item"><span>Texto</span><input id="color-text" type="color" value="#FFFFFF" /></label>
-              </div>
-            </div>
-
-            <button id="btn-save-raffle" type="submit" class="btn btn-primary btn-full">
-              💾 Guardar cambios de la rifa
-            </button>
           </div>
         </form>
       </div>
@@ -642,7 +426,7 @@
         <div class="winner-bar card">
           <div class="winner-left">
             <label for="input-winner-number"><strong>🏆 Número ganador oficial:</strong></label>
-            <input id="input-winner-number" type="number" min="0" max="199" placeholder="Ej. 42" class="winner-input" />
+            <input id="input-winner-number" type="number" min="0" max="99" placeholder="Ej. 42" class="winner-input" />
             <button id="btn-save-winner" type="button" class="btn btn-accent btn-sm">Guardar ganador</button>
           </div>
           <span id="winner-preview-name" class="muted small">Sin ganador asignado</span>
@@ -661,7 +445,7 @@
                 <strong>🛍️ Post de Venta</strong>
                 <span class="small muted">Formato 9:16 (1080×1920) • Grilla 10×10 sobre marco fijo</span>
               </button>
-             <button type="button" class="post-mode-btn" data-mode="collection">
+              <button type="button" class="post-mode-btn" data-mode="collection">
                 <strong>⏰ Post de Cobro</strong>
                 <span class="small muted">Aviso de alto impacto: "Boleta sin pagar no participa"</span>
               </button>
@@ -680,7 +464,6 @@
               </button>
             </div>
 
-            <!-- Bloque opcional: Copy WhatsApp con Gemini -->
             <div class="ai-copy-box">
               <div class="row-between">
                 <strong>💬 Mensaje para WhatsApp</strong>
