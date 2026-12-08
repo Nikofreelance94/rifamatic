@@ -656,6 +656,119 @@ input:focus, select:focus, textarea:focus {
   color: var(--primary) !important;
   font-weight: 600;
 }
+
+/* Fase 12: Formulario simplificado, contador, selector país y modo Canva */
+.pill-badge {
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--primary);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.char-counter {
+  color: var(--muted);
+  transition: color 0.15s ease;
+}
+
+.char-counter.valid {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.char-counter.warn {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.phone-row {
+  display: grid;
+  grid-template-columns: 122px 1fr;
+  gap: 0.5rem;
+}
+
+.mode-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.mode-option {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.7rem 0.75rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mode-option span { color: var(--muted); }
+
+.mode-option.active {
+  border-color: var(--primary);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.canva-panel {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  border-radius: 12px;
+  padding: 0.95rem;
+}
+
+.canva-calibrator-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.slider-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.slider-field input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.canva-mini-wrap {
+  display: grid;
+  place-items: center;
+}
+
+#canva-mini-preview {
+  width: 180px;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.ai-save-banner {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+}
+
+@media (min-width: 600px) {
+  .canva-calibrator-grid {
+    grid-template-columns: 1fr 190px;
+  }
+}
 /* Responsive Desktop */
 @media (min-width: 768px) {
   .user-badge { display: inline; }
