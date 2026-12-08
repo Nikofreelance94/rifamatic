@@ -1,5 +1,7 @@
 import { supabase, showToast, formatCurrency } from './supabaseClient.js';
 
+const TOTAL_TICKETS = 100;
+
 let currentRaffle = null;
 let ticketsMap = new Map();
 let activeFilter = 'all';
@@ -13,7 +15,6 @@ const statPaid = document.getElementById('stat-paid');
 const statRevenue = document.getElementById('stat-revenue');
 const searchInput = document.getElementById('ticket-search');
 
-// Modal
 const modal = document.getElementById('ticket-modal');
 const modalTitle = document.getElementById('modal-ticket-title');
 const modalForm = document.getElementById('ticket-modal-form');
@@ -24,7 +25,6 @@ const modalIsPaid = document.getElementById('modal-is-paid');
 const btnRelease = document.getElementById('btn-release-ticket');
 const btnCloseModal = document.getElementById('btn-close-modal');
 
-// Ganador
 const winnerInput = document.getElementById('input-winner-number');
 const btnSaveWinner = document.getElementById('btn-save-winner');
 const winnerPreviewName = document.getElementById('winner-preview-name');
@@ -124,8 +124,8 @@ export function initTicketsModule(onChange) {
     const raw = winnerInput.value.trim();
     const winnerNumber = raw === '' ? null : Number(raw);
 
-    if (winnerNumber !== null && (winnerNumber < 0 || winnerNumber >= currentRaffle.total_numbers)) {
-      showToast(`El número debe estar entre 0 y ${currentRaffle.total_numbers - 1}.`, 'warn');
+    if (winnerNumber !== null && (winnerNumber < 0 || winnerNumber > 99)) {
+      showToast('El número ganador debe estar entre 00 y 99.', 'warn');
       return;
     }
 
@@ -161,9 +161,15 @@ export async function loadTicketsForRaffle(raffle) {
     return ticketsMap;
   }
 
-  (data || []).forEach((t) => ticketsMap.set(t.ticket_number, t));
+  (data || []).forEach((t) => {
+    if (t.ticket_number >= 0 && t.ticket_number <= 99) {
+      ticketsMap.set(t.ticket_number, t);
+    }
+  });
+
   winnerInput.value = raffle.winner_number ?? '';
-  winnerInput.max = raffle.total_numbers - 1;
+  winnerInput.min = '0';
+  winnerInput.max = '99';
   renderTicketsUI();
   return ticketsMap;
 }
@@ -180,7 +186,6 @@ function renderTicketsUI() {
 
 function updateMetrics() {
   if (!currentRaffle) return;
-  const total = currentRaffle.total_numbers;
   let paid = 0;
   let pending = 0;
 
@@ -189,7 +194,7 @@ function updateMetrics() {
     else pending++;
   });
 
-  const available = Math.max(0, total - paid - pending);
+  const available = Math.max(0, TOTAL_TICKETS - paid - pending);
   const revenue = paid * Number(currentRaffle.ticket_price || 0);
 
   statAvailable.textContent = available;
@@ -219,12 +224,9 @@ function renderTicketsGrid() {
   if (!currentRaffle) return;
   ticketsGrid.innerHTML = '';
 
-  const total = currentRaffle.total_numbers;
-  const padLen = total > 100 ? 3 : 2;
-
-  for (let num = 0; num < total; num++) {
+  for (let num = 0; num < TOTAL_TICKETS; num++) {
     const ticket = ticketsMap.get(num);
-    const numStr = String(num).padStart(padLen, '0');
+    const numStr = String(num).padStart(2, '0');
     const status = !ticket ? 'available' : ticket.is_paid ? 'paid' : 'pending';
 
     if (activeFilter !== 'all' && activeFilter !== status) continue;
@@ -248,9 +250,7 @@ function renderTicketsGrid() {
 
 function openTicketModal(num) {
   const ticket = ticketsMap.get(num);
-  const padLen = currentRaffle.total_numbers > 100 ? 3 : 2;
-
-  modalTitle.textContent = `Boleta #${String(num).padStart(padLen, '0')}`;
+  modalTitle.textContent = `Boleta #${String(num).padStart(2, '0')}`;
   modalNumberInput.value = num;
   modalBuyerName.value = ticket?.buyer_name || '';
   modalBuyerContact.value = ticket?.buyer_contact || '';
