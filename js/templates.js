@@ -1,13 +1,35 @@
 /**
- * RIFAMATIC — Plantillas, Presets Tipográficos por Evento y Estilos de Fondo (Fase 10)
+ * RIFAMATIC — Plantillas, Presets Tipográficos, Países y Defaults (Fase 12)
  */
 
 export const DEFAULT_TEMPLATE_ID = 'maestra-illustrator';
+
+export const DEFAULT_GRID_RECT = {
+  x: 40,
+  y: 498,
+  w: 1000,
+  h: 1000
+};
+
+export const PHONE_COUNTRIES = [
+  { code: '+57', label: '🇨🇴 Colombia (+57)' },
+  { code: '+52', label: '🇲🇽 México (+52)' },
+  { code: '+51', label: '🇵🇪 Perú (+51)' },
+  { code: '+56', label: '🇨🇱 Chile (+56)' },
+  { code: '+54', label: '🇦🇷 Argentina (+54)' },
+  { code: '+593', label: '🇪🇨 Ecuador (+593)' },
+  { code: '+58', label: '🇻🇪 Venezuela (+58)' },
+  { code: '+507', label: '🇵🇦 Panamá (+507)' },
+  { code: '+506', label: '🇨🇷 Costa Rica (+506)' },
+  { code: '+34', label: '🇪🇸 España (+34)' },
+  { code: '+1', label: '🇺🇸 EE. UU. / Canadá (+1)' }
+];
 
 export const FONT_PRESETS = {
   moderno: {
     id: 'moderno',
     label: 'Emprendimiento / Moderno (League Spartan + Roboto)',
+    mood: 'moderno, limpio, comercial y geométrico',
     displayFamily: '"League Spartan", sans-serif',
     displayWeight: 800,
     bodyFamily: '"Roboto", sans-serif',
@@ -23,6 +45,7 @@ export const FONT_PRESETS = {
   festivo: {
     id: 'festivo',
     label: 'Navidad / Celebración (Pacifico + Montserrat)',
+    mood: 'festivo, cálido, alegre y celebratorio',
     displayFamily: '"Pacifico", cursive',
     displayWeight: 400,
     bodyFamily: '"Montserrat", sans-serif',
@@ -37,6 +60,7 @@ export const FONT_PRESETS = {
   artesanal: {
     id: 'artesanal',
     label: 'Artesanal / Infantil / Mascotas (Fredoka + Quicksand)',
+    mood: 'artesanal, amigable, orgánico y tierno',
     displayFamily: '"Fredoka", sans-serif',
     displayWeight: 700,
     bodyFamily: '"Quicksand", sans-serif',
@@ -52,6 +76,7 @@ export const FONT_PRESETS = {
   impacto: {
     id: 'impacto',
     label: 'Dinero / Tecnología / Motos (Lilita One + Montserrat)',
+    mood: 'dinámico, audaz, energético y de alto impacto',
     displayFamily: '"Lilita One", sans-serif',
     displayWeight: 400,
     bodyFamily: '"Montserrat", sans-serif',
@@ -66,6 +91,7 @@ export const FONT_PRESETS = {
   elegante: {
     id: 'elegante',
     label: 'Gala / Belleza / Joyería (Playfair Display + Lato)',
+    mood: 'sofisticado, elegante, editorial y refinado',
     displayFamily: '"Playfair Display", serif',
     displayWeight: 700,
     bodyFamily: '"Lato", sans-serif',
@@ -79,9 +105,16 @@ export const FONT_PRESETS = {
 };
 
 export const BG_STYLES = {
-  'radial-soft': 'Degradado circular suave (Recomendado)',
+  'ai-image': 'Fondo temático IA automático (Recomendado)',
+  'radial-soft': 'Degradado circular suave',
   'radial-bicolor': 'Degradado circular bicolor (Fondo → Secundario)',
   solid: 'Fondo sólido plano'
+};
+
+export const OVERLAY_MODES = {
+  ai: 'Adornos temáticos IA (Automático)',
+  default: 'Originales del montaje (Illustrator)',
+  none: 'Sin adornos vectoriales'
 };
 
 export const MASTER_PALETTE_DEFAULTS = {
@@ -91,14 +124,19 @@ export const MASTER_PALETTE_DEFAULTS = {
   accent: '#003C38',
   text: '#FFFFFF',
   template_id: DEFAULT_TEMPLATE_ID,
+  design_mode: 'ai-studio',
   mark_mode: 'emoji',
   start_at_one: false,
   font_preset: 'moderno',
-  bg_style: 'radial-soft',
-  contact_text: '',
-  // Reservados para futuras fases (plantillas externas y modo Canva)
+  bg_style: 'ai-image',
+  overlay_mode: 'ai',
+  ai_overlay_paths: [],
+  ai_bg_url: null,
+  ai_bg_generations: 0,
+  phone_country: '+57',
   custom_bg_url: null,
-  grid_rect: null
+  canva_transparent_free_cells: false,
+  grid_rect: { ...DEFAULT_GRID_RECT }
 };
 
 const MASTER_TEMPLATE_SPEC = {
@@ -144,6 +182,7 @@ const MASTER_TEMPLATE_SPEC = {
       y: 1538,
       maxWidth: 530,
       fontSize: 38,
+      minFontSize: 28,
       lineHeight: 42,
       maxLines: 6
     },
@@ -182,7 +221,6 @@ const MASTER_TEMPLATE_SPEC = {
 
 export const TEMPLATES = {
   'maestra-illustrator': MASTER_TEMPLATE_SPEC,
-  // Alias retrocompatible para rifas guardadas en Fase 9.1
   'master-9x16': MASTER_TEMPLATE_SPEC
 };
 
@@ -196,10 +234,21 @@ export function getFontPreset(presetId) {
   return FONT_PRESETS[presetId] || FONT_PRESETS.moderno;
 }
 
-/**
- * Inyecta dinámicamente el <link> de Google Fonts solo la primera vez que se usa ese preset
- * y espera a que las fuentes estén listas para dibujar en Canvas.
- */
+export function normalizeGridRect(rect) {
+  const r = rect && typeof rect === 'object' ? rect : {};
+  const w = clampInt(r.w, 300, 1080, DEFAULT_GRID_RECT.w);
+  const h = clampInt(r.h, 300, 1500, DEFAULT_GRID_RECT.h);
+  const x = clampInt(r.x, 0, Math.max(0, 1080 - w), DEFAULT_GRID_RECT.x);
+  const y = clampInt(r.y, 0, Math.max(0, 1920 - h), DEFAULT_GRID_RECT.y);
+  return { x, y, w, h };
+}
+
+function clampInt(val, min, max, fallback) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
 export function loadFontPreset(presetId) {
   const preset = getFontPreset(presetId);
   if (loadedFontPresets.has(preset.id)) {
@@ -217,7 +266,6 @@ export function loadFontPreset(presetId) {
         link.onload = resolve;
         link.onerror = resolve;
         document.head.appendChild(link);
-        // Salvaguarda para no bloquear nunca el render si hay red lenta
         setTimeout(resolve, 2500);
       });
     }
@@ -242,7 +290,10 @@ export function resolveRaffleDesign(raffle) {
   const palette = {
     ...MASTER_PALETTE_DEFAULTS,
     ...template.defaultPalette,
-    ...raw
+    ...raw,
+    start_at_one: false,
+    design_mode: raw.design_mode === 'canva-custom' ? 'canva-custom' : 'ai-studio',
+    grid_rect: normalizeGridRect(raw.grid_rect)
   };
   const fontPreset = getFontPreset(palette.font_preset);
 
