@@ -525,8 +525,8 @@ async function saveActiveRaffle(e) {
       btnSaveRaffle.textContent = '✨ Aplicando Dirección de Arte IA...';
 
       const [logoThumbBase64, prizeThumbBase64] = await Promise.all([
-        createThumbnailBase64(pendingLogoBlob || logoUrl, 256, 0.7),
-        createThumbnailBase64(pendingPrizeBlob || prizeImageUrl, 256, 0.7)
+        createThumbnailBase64(pendingLogoBlob || logoUrl, 160, 0.6),
+        createThumbnailBase64(pendingPrizeBlob || prizeImageUrl, 160, 0.6)
       ]);
 
       const commonAiPayload = {
@@ -705,19 +705,46 @@ function setSaveBanner(message) {
   }
 }
 
-async function safeFetchJson(url, options) {
-  const res = await fetch(url, options);
-  const rawText = await res.text();
-  let parsed = {};
-  try {
-    parsed = JSON.parse(rawText);
-  } catch {
-    throw new Error(`HTTP ${res.status}: ${rawText.slice(0, 120)}`);
+async function safeFetchJson(url, options, maxRetries = 1) {
+  let lastError = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(url, options);
+      const rawText = await res.text();
+      let parsed = {};
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        throw new Error(`HTTP ${res.status}: ${rawText.slice(0, 120)}`);
+      }
+
+      if (!res.ok) {
+        const msg = parsed?.error || `HTTP ${res.status}`;
+        const isTransient = res.status === 502 || res.status === 503 || /high demand|overloaded|temporarily/i.test(msg);
+        if (isTransient && attempt < maxRetries) {
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        if (/high demand|overloaded/i.test(msg)) {
+          throw new Error('Gemini tiene alta demanda temporal; intenta guardar de nuevo en unos segundos.');
+        }
+        throw new Error(msg);
+      }
+
+      return parsed;
+    } catch (err) {
+      lastError = err;
+      const isNetworkDrop = /failed to fetch|networkerror|load failed/i.test(err.message || '');
+      if (isNetworkDrop && attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+      throw lastError;
+    }
   }
-  if (!res.ok) {
-    throw new Error(parsed?.error || `HTTP ${res.status}`);
-  }
-  return parsed;
+
+  throw lastError;
 }
 
 /* ============================================================================
