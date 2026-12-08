@@ -88,7 +88,7 @@ PROHIBICIONES ESTRICTAS:
           contents: [{ role: 'user', parts }],
           generationConfig: {
             temperature: 0.82,
-            maxOutputTokens: 8192
+            maxOutputTokens: 4096
           }
         })
       }
