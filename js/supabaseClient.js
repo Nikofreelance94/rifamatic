@@ -31,11 +31,13 @@ export function formatCurrency(value) {
 
 export function formatDrawDate(isoDate) {
   if (!isoDate) return 'Sin fecha';
-  return new Date(isoDate).toLocaleString('es-CO', {
-    day: '2-digit',
-    month: 'short',
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return 'Sin fecha';
+
+  return date.toLocaleDateString('es-CO', {
+    day: 'numeric',
+    month: 'long',
     year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
+    timeZone: 'UTC'
   });
 }
