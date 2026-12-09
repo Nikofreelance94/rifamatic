@@ -11,7 +11,6 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Notificaciones flotantes -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <!-- VISTA 1: AUTENTICACIÓN -->
@@ -50,7 +49,7 @@
     </section>
   </main>
 
-  <!-- CONTENEDOR PRIVADO DE LA APLICACIÓN -->
+  <!-- CONTENEDOR PRIVADO -->
   <div id="app-view" class="app-shell hidden">
     <header class="topbar">
       <div class="topbar-left">
@@ -66,7 +65,7 @@
       </div>
     </header>
 
-    <!-- VISTA 2: DASHBOARD DE RIFAS -->
+    <!-- VISTA 2: DASHBOARD -->
     <section id="dashboard-view" class="container">
       <div class="section-header">
         <div>
@@ -86,7 +85,7 @@
       </div>
     </section>
 
-    <!-- VISTA 3: ESPACIO DE TRABAJO DE UNA RIFA -->
+    <!-- VISTA 3: ESPACIO DE TRABAJO -->
     <section id="workspace-view" class="container hidden">
       <div class="workspace-header">
         <div>
@@ -96,14 +95,13 @@
         <button id="btn-delete-raffle" type="button" class="btn btn-danger btn-sm">Eliminar rifa</button>
       </div>
 
-      <!-- Pestañas superiores -->
       <nav class="tabs" role="tablist" aria-label="Secciones de la rifa">
         <button type="button" class="tab-btn active" data-tab="design" role="tab" aria-selected="true">🎨 Diseño</button>
         <button type="button" class="tab-btn" data-tab="tickets" role="tab" aria-selected="false">🔢 Boletas</button>
         <button type="button" class="tab-btn" data-tab="posts" role="tab" aria-selected="false">🖼️ Posts PNG</button>
       </nav>
 
-      <!-- PESTAÑA 1: DISEÑO E IDENTIDAD (FASE 12) -->
+      <!-- PESTAÑA 1: DISEÑO E IDENTIDAD (FASE 13) -->
       <div id="tab-design" class="tab-panel active">
         <form id="raffle-form" class="design-grid" novalidate>
           <!-- COLUMNA 1: DATOS DEL SORTEO -->
@@ -115,7 +113,7 @@
 
             <div class="field">
               <label for="input-title">Nombre de la rifa</label>
-              <input id="input-title" type="text" maxlength="36" placeholder="Ej. Rifa de Navidad" required />
+              <input id="input-title" type="text" maxlength="44" placeholder="Ej. Gran Rifa de Navidad" required />
             </div>
 
             <div class="field">
@@ -125,7 +123,7 @@
                 rows="4"
                 minlength="100"
                 maxlength="120"
-                placeholder="Describe el premio con detalle en 100 a 120 caracteres para distribuirlo de forma equilibrada en 6 renglones."
+                placeholder="Describe el premio en 100 a 120 caracteres para distribuirlo limpiamente en 6 renglones."
                 required
               ></textarea>
               <span id="prize-char-counter" class="char-counter small">0 / 120 caracteres · Ideal: 100–120 en 6 renglones</span>
@@ -137,8 +135,8 @@
                 <input id="input-ticket-price" type="number" min="0" step="100" value="10000" required />
               </div>
               <div class="field">
-                <label for="input-draw-date">Fecha y hora del sorteo</label>
-                <input id="input-draw-date" type="datetime-local" required />
+                <label for="input-draw-date">Fecha del sorteo</label>
+                <input id="input-draw-date" type="date" required />
               </div>
             </div>
 
@@ -182,25 +180,25 @@
 
             <div class="mode-switcher" role="radiogroup" aria-label="Modo de diseño de plantilla">
               <button type="button" class="mode-option active" data-design-mode="ai-studio">
-                <strong>✨ Diseño IA Rifamatic</strong>
-                <span class="small">Marco automático + Dirección de Arte al guardar</span>
+                <strong>✨ Diseño Editorial Rifamatic</strong>
+                <span class="small">Atmósferas 2D, sticker y paleta automática</span>
               </button>
               <button type="button" class="mode-option" data-design-mode="canva-custom">
                 <strong>🎨 Trae tu diseño de Canva</strong>
-                <span class="small">Sube tu flyer 9:16 y calibra el recuadro 00–99</span>
+                <span class="small">Detección IA de grilla + colores del marco</span>
               </button>
             </div>
 
-            <!-- BLOQUE MODO IA RIFAMATIC -->
+            <!-- BLOQUE EXCLUSIVO: MODO DISEÑO EDITORIAL -->
             <div id="ai-studio-fields" class="stack-md">
               <div class="upload-box">
                 <div class="upload-meta">
                   <label for="input-logo-file"><strong>Logotipo del organizador</strong></label>
-                  <p id="logo-status-hint" class="muted small">Al subir tu logo se quita el fondo automáticamente si no es transparente.</p>
+                  <p id="logo-status-hint" class="muted small">Al subir un logo con fondo sólido se recorta automáticamente al instante.</p>
                   <input id="input-logo-file" type="file" accept="image/png,image/jpeg,image/webp" />
                   <div class="row-actions">
-                    <button id="btn-logo-remove-white" type="button" class="btn btn-outline btn-sm hidden">
-                      ⬜ Quitar fondo blanco
+                    <button id="btn-logo-ai-fallback" type="button" class="btn btn-outline btn-sm hidden">
+                      ✨ Probar recorte IA
                     </button>
                     <button id="btn-logo-restore" type="button" class="btn btn-ghost btn-sm hidden">
                       ↩️ Restaurar original
@@ -210,7 +208,7 @@
                     <div class="progress-track">
                       <div id="logo-bg-progress-bar" class="progress-fill" style="width: 0%"></div>
                     </div>
-                    <span id="logo-bg-progress-text" class="small muted">Recortando logo con IA...</span>
+                    <span id="logo-bg-progress-text" class="small muted">Procesando logo...</span>
                   </div>
                 </div>
                 <div class="checkerboard-box">
@@ -240,78 +238,85 @@
                 </div>
               </div>
 
-              <div class="two-cols">
-                <div class="field">
-                  <label for="input-bg-style">Estilo del fondo</label>
-                  <select id="input-bg-style">
-                    <option value="ai-image" selected>Fondo temático IA automático</option>
-                    <option value="radial-soft">Degradado circular suave</option>
-                    <option value="radial-bicolor">Degradado circular bicolor</option>
-                    <option value="solid">Fondo sólido plano</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="input-overlay-mode">Adornos vectoriales</label>
-                  <select id="input-overlay-mode">
-                    <option value="ai" selected>Adornos temáticos IA (Automático)</option>
-                    <option value="default">Originales del montaje</option>
-                    <option value="none">Sin adornos</option>
-                  </select>
-                </div>
+              <label class="checkbox-row">
+                <input id="input-prize-sticker" type="checkbox" checked />
+                <span><strong>Contorno blanco tipo sticker</strong> alrededor de la foto del premio recortada</span>
+              </label>
+
+              <div class="field">
+                <label for="input-bg-style">Atmósfera gráfica del fondo</label>
+                <select id="input-bg-style">
+                  <option value="spotlight-bokeh" selected>Luz de estudio + Bokeh y destellos</option>
+                  <option value="sunburst-festivo">Rayos festivos + Confeti geométrico</option>
+                  <option value="editorial-clean">Editorial limpio + Trazos Illustrator</option>
+                  <option value="confetti-dots">Trama halftone + Acentos circulares</option>
+                  <option value="solid-minimal">Minimalista con viñeta suave</option>
+                </select>
               </div>
             </div>
 
-            <!-- BLOQUE MODO TRAE TU DISEÑO DE CANVA -->
+            <!-- BLOQUE EXCLUSIVO: MODO TRAE TU DISEÑO DE CANVA -->
             <div id="canva-custom-fields" class="canva-panel stack-md hidden">
               <div class="upload-box">
                 <div class="upload-meta">
                   <label for="input-canva-bg-file"><strong>Tu diseño base de Canva (9:16)</strong></label>
-                  <p class="muted small">Sube tu flyer vertical (1080×1920 px). Rifamatic colocará encima la grilla, el aviso de cobro y el ganador sin tocar tu arte.</p>
+                  <p class="muted small">Al subir tu flyer vertical, la IA detecta automáticamente la grilla y los 3 colores del diseño.</p>
                   <input id="input-canva-bg-file" type="file" accept="image/png,image/jpeg,image/webp" />
+                  <div class="row-actions">
+                    <button id="btn-redetect-canva-grid" type="button" class="btn btn-accent btn-sm">
+                      🔍 Re-detectar grilla con IA
+                    </button>
+                    <button id="btn-go-posts-preview" type="button" class="btn btn-outline btn-sm">
+                      👀 Ver en Posts PNG
+                    </button>
+                  </div>
                 </div>
+              </div>
+
+              <div id="canva-ai-status" class="canva-status-banner hidden">
+                <span id="canva-ai-status-text" class="small"></span>
               </div>
 
               <label class="checkbox-row">
                 <input id="input-canva-transparent-free" type="checkbox" />
-                <span><strong>Mi imagen de Canva ya tiene los números del 00 al 99 dibujados</strong> (solo estampa emojis o tachado sobre vendidos)</span>
+                <span><strong>Mi imagen de Canva ya tiene los números del 00 al 99 dibujados</strong> (solo estampa tachado sobre vendidos)</span>
               </label>
 
-              <div class="canva-calibrator-grid">
-                <div class="stack-sm">
-                  <div class="row-between">
-                    <strong>Calibrador del recuadro central</strong>
-                    <button id="btn-reset-grid-rect" type="button" class="btn btn-ghost btn-sm">Restablecer 1000×1000</button>
+              <details id="canva-manual-details" class="canva-details">
+                <summary>⚙️ Ajuste fino manual de la grilla</summary>
+                <div class="canva-calibrator-grid">
+                  <div class="stack-sm">
+                    <div class="row-between">
+                      <span class="small muted">Coordenadas sobre 1080×1920 px</span>
+                      <button id="btn-reset-grid-rect" type="button" class="btn btn-ghost btn-sm">Restablecer 1000×1000</button>
+                    </div>
+
+                    <label class="slider-field">
+                      <div class="row-between small"><span>Posición X</span><strong id="val-rect-x">40 px</strong></div>
+                      <input id="slider-rect-x" type="range" min="0" max="700" step="2" value="40" />
+                    </label>
+
+                    <label class="slider-field">
+                      <div class="row-between small"><span>Posición Y</span><strong id="val-rect-y">498 px</strong></div>
+                      <input id="slider-rect-y" type="range" min="0" max="1500" step="2" value="498" />
+                    </label>
+
+                    <label class="slider-field">
+                      <div class="row-between small"><span>Ancho (W)</span><strong id="val-rect-w">1000 px</strong></div>
+                      <input id="slider-rect-w" type="range" min="260" max="1080" step="2" value="1000" />
+                    </label>
+
+                    <label class="slider-field">
+                      <div class="row-between small"><span>Alto (H)</span><strong id="val-rect-h">1000 px</strong></div>
+                      <input id="slider-rect-h" type="range" min="260" max="1500" step="2" value="1000" />
+                    </label>
                   </div>
 
-                  <label class="slider-field">
-                    <div class="row-between small"><span>Posición X</span><strong id="val-rect-x">40 px</strong></div>
-                    <input id="slider-rect-x" type="range" min="0" max="600" step="2" value="40" />
-                  </label>
-
-                  <label class="slider-field">
-                    <div class="row-between small"><span>Posición Y</span><strong id="val-rect-y">498 px</strong></div>
-                    <input id="slider-rect-y" type="range" min="0" max="1400" step="2" value="498" />
-                  </label>
-
-                  <label class="slider-field">
-                    <div class="row-between small"><span>Ancho (W)</span><strong id="val-rect-w">1000 px</strong></div>
-                    <input id="slider-rect-w" type="range" min="300" max="1080" step="2" value="1000" />
-                  </label>
-
-                  <label class="slider-field">
-                    <div class="row-between small"><span>Alto (H)</span><strong id="val-rect-h">1000 px</strong></div>
-                    <input id="slider-rect-h" type="range" min="300" max="1400" step="2" value="1000" />
-                  </label>
-
-                  <button id="btn-go-posts-preview" type="button" class="btn btn-outline btn-sm">
-                    👀 Ver encaje en Posts PNG
-                  </button>
+                  <div class="canva-mini-wrap">
+                    <canvas id="canva-mini-preview" width="216" height="384" aria-label="Calibración de recuadro Canva"></canvas>
+                  </div>
                 </div>
-
-                <div class="canva-mini-wrap">
-                  <canvas id="canva-mini-preview" width="216" height="384" aria-label="Calibración de recuadro Canva"></canvas>
-                </div>
-              </div>
+              </details>
             </div>
 
             <!-- CONTROLES COMPARTIDOS -->
@@ -335,6 +340,7 @@
               </div>
             </div>
 
+            <!-- Selector de Emoji + Catálogo Completo bajo demanda -->
             <div class="field">
               <label for="input-cover-emoji">Emoji para cubrir números vendidos</label>
               <div class="emoji-row">
@@ -344,49 +350,42 @@
                   value="🎟️"
                   class="emoji-input"
                   autocomplete="off"
-                  aria-label="Escribe o selecciona cualquier emoji de tu teclado"
+                  aria-label="Escribe o selecciona cualquier emoji"
                 />
-                <div class="emoji-chips">
-                  <button type="button" class="emoji-chip" data-emoji="🎟️">🎟️</button>
-                  <button type="button" class="emoji-chip" data-emoji="🎅">🎅</button>
-                  <button type="button" class="emoji-chip" data-emoji="⭐">⭐</button>
-                  <button type="button" class="emoji-chip" data-emoji="🎁">🎁</button>
-                  <button type="button" class="emoji-chip" data-emoji="🔥">🔥</button>
-                  <button type="button" class="emoji-chip" data-emoji="✅">✅</button>
-                  <button type="button" class="emoji-chip" data-emoji="💎">💎</button>
-                </div>
-              </div>
-              <span class="small muted">Toca el recuadro para elegir cualquier emoji desde el teclado de tu teléfono o PC.</span>
-            </div>
-
-            <div class="field">
-              <div class="row-between palette-header-actions">
-                <label>Paleta personalizada del afiche</label>
-                <button id="btn-extract-colors" type="button" class="btn btn-accent btn-sm">
-                  🎨 Re-extraer paleta (Logo + Premio)
+                <button id="btn-open-emoji-picker" type="button" class="btn btn-outline btn-sm">
+                  😀 Elegir emoji
                 </button>
               </div>
-              <div class="palette-grid">
-                <label class="color-item"><span>Fondo</span><input id="color-bg" type="color" value="#E2C530" /></label>
-                <label class="color-item"><span>Primario</span><input id="color-primary" type="color" value="#003C38" /></label>
-                <label class="color-item"><span>Secundario</span><input id="color-secondary" type="color" value="#FFFFFF" /></label>
-                <label class="color-item"><span>Acento</span><input id="color-accent" type="color" value="#003C38" /></label>
-                <label class="color-item"><span>Texto</span><input id="color-text" type="color" value="#FFFFFF" /></label>
+              <div class="emoji-chips" aria-label="Emojis favoritos rápidos">
+                <button type="button" class="emoji-chip" data-emoji="🎟️">🎟️</button>
+                <button type="button" class="emoji-chip" data-emoji="🎅">🎅</button>
+                <button type="button" class="emoji-chip" data-emoji="⭐">⭐</button>
+                <button type="button" class="emoji-chip" data-emoji="🎁">🎁</button>
+                <button type="button" class="emoji-chip" data-emoji="🔥">🔥</button>
+                <button type="button" class="emoji-chip" data-emoji="✅">✅</button>
+                <button type="button" class="emoji-chip" data-emoji="💎">💎</button>
+                <button type="button" class="emoji-chip" data-emoji="❤️">❤️</button>
               </div>
             </div>
 
-            <div id="ai-save-status" class="ai-save-banner hidden">
-              <span id="ai-save-status-text" class="small"></span>
+            <!-- Paleta simplificada a 3 colores con contraste automático -->
+            <div class="field">
+              <div class="row-between palette-header-actions">
+                <label>Paleta de 3 colores (contraste automático)</label>
+                <button id="btn-extract-colors" type="button" class="btn btn-accent btn-sm">
+                  🎨 Re-extraer (Logo + Premio)
+                </button>
+              </div>
+              <div class="palette-grid-3">
+                <label class="color-item"><span>Fondo</span><input id="color-bg" type="color" value="#E2C530" /></label>
+                <label class="color-item"><span>Principal</span><input id="color-primary" type="color" value="#003C38" /></label>
+                <label class="color-item"><span>Acento</span><input id="color-accent" type="color" value="#10B981" /></label>
+              </div>
             </div>
 
-            <div class="stack-sm">
-              <button id="btn-save-raffle" type="submit" class="btn btn-primary btn-full">
-                💾 Guardar y generar diseño con IA
-              </button>
-              <button id="btn-ai-undo" type="button" class="btn btn-outline btn-full btn-sm hidden">
-                ↩️ Restaurar versión previa (deshacer ajuste IA)
-              </button>
-            </div>
+            <button id="btn-save-raffle" type="submit" class="btn btn-primary btn-full">
+              💾 Guardar cambios de la rifa
+            </button>
           </div>
         </form>
       </div>
@@ -443,7 +442,7 @@
             <div class="post-mode-list">
               <button type="button" class="post-mode-btn active" data-mode="sales">
                 <strong>🛍️ Post de Venta</strong>
-                <span class="small muted">Formato 9:16 (1080×1920) • Grilla 10×10 sobre marco fijo</span>
+                <span class="small muted">Formato 9:16 (1080×1920) • Grilla 10×10 simétrica</span>
               </button>
               <button type="button" class="post-mode-btn" data-mode="collection">
                 <strong>⏰ Post de Cobro</strong>
@@ -451,7 +450,7 @@
               </button>
               <button type="button" class="post-mode-btn" data-mode="winner">
                 <strong>🏆 Post de Ganador</strong>
-                <span class="small muted">Anuncio oficial con número gigante y nombre del ganador</span>
+                <span class="small muted">Anuncio oficial con medalla bicolor y ganador</span>
               </button>
             </div>
 
@@ -513,6 +512,19 @@
           <button type="submit" class="btn btn-primary">Guardar boleta</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL CATÁLOGO COMPLETO DE EMOJIS (CARGA DIFERIDA) -->
+  <div id="emoji-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="emoji-modal-title">
+    <div class="modal-card emoji-modal-card stack-sm">
+      <div class="row-between">
+        <h3 id="emoji-modal-title" style="margin: 0;">Elige un emoji</h3>
+        <button id="btn-close-emoji-modal" type="button" class="btn btn-ghost btn-sm" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="emoji-picker-host" class="emoji-picker-host">
+        <p class="small muted">Cargando catálogo de emojis...</p>
+      </div>
     </div>
   </div>
 
