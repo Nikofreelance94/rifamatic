@@ -1,15 +1,38 @@
 /**
- * RIFAMATIC — Extractor nativo de paleta combinada (Logo + Premio) + contraste (Fase 12)
+ * RIFAMATIC — Paleta de 3 colores con contraste automático + Extractor de Marco Canva (Fase 13)
  */
+
+/**
+ * A partir de los 3 colores elegidos (bg, primary, accent), deriva automáticamente:
+ * - secondary: versión armonizada/oscurecida de bg para degradados radiales
+ * - text: #FFFFFF o #0F172A con contraste óptimo sobre primary
+ * - accent_text: #FFFFFF o #0F172A con contraste óptimo sobre accent (insignia del precio)
+ */
+export function deriveFullPalette(bg, primary, accent) {
+  const safeBg = normalizeHex(bg, '#E2C530');
+  const safePrimary = normalizeHex(primary, '#003C38');
+  const safeAccent = normalizeHex(accent, '#10B981');
+
+  const secondary = darkenHex(safeBg, 24);
+  const text = getBestTextOnBg(safePrimary);
+  const accent_text = getBestTextOnBg(safeAccent);
+
+  return {
+    bg: safeBg,
+    primary: safePrimary,
+    secondary,
+    accent: safeAccent,
+    text,
+    accent_text
+  };
+}
 
 export async function extractPaletteFromImage(source) {
   return extractPaletteFromImages([source]);
 }
 
 /**
- * Analiza una o más imágenes (ej. [logoSource, prizeSource]) en canvas temporales 64x64,
- * fusiona sus píxeles dominantes ignorando transparencia y neutros puros,
- * y construye una paleta armónica de 5 colores con contraste garantizado.
+ * Extrae 3 colores principales + derivados combinando Logo y/o Foto del Premio.
  */
 export async function extractPaletteFromImages(sourcesArray = []) {
   const validSources = (Array.isArray(sourcesArray) ? sourcesArray : [sourcesArray]).filter(Boolean);
@@ -31,15 +54,70 @@ export async function extractPaletteFromImages(sourcesArray = []) {
   const buckets = new Map();
   const fallbackBuckets = new Map();
 
-  // Pondera ligeramente el logo (índice 0 cuando hay 2 imágenes) para preservar identidad de marca
   images.forEach((img, idx) => {
     const weight = images.length > 1 ? (idx === 0 ? 1.25 : 1.0) : 1.0;
     ctx.clearRect(0, 0, size, size);
     ctx.drawImage(img, 0, 0, size, size);
+    sampleImageDataIntoBuckets(ctx.getImageData(0, 0, size, size), buckets, fallbackBuckets, weight);
+  });
 
-    const { data } = ctx.getImageData(0, 0, size, size);
+  return finalizeThreeColorPalette(buckets, fallbackBuckets);
+}
 
-    for (let i = 0; i < data.length; i += 4) {
+/**
+ * Analiza un diseño vertical 9:16 de Canva IGNORANDO todos los píxeles dentro de excludeRect
+ * (coordenadas en lienzo 1080x1920) para que la tabla blanca no contamine los 3 colores del arte.
+ */
+export async function extractPaletteFromFrame(source, excludeRect = null) {
+  const img = await resolveDrawableImage(source);
+  if (!img) {
+    throw new Error('No se pudo leer la imagen de Canva para extraer su paleta.');
+  }
+
+  const sampleW = 108;
+  const sampleH = 192;
+  const canvas = document.createElement('canvas');
+  canvas.width = sampleW;
+  canvas.height = sampleH;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  // Cover exacto 9:16 para que las coordenadas coincidan con 1080x1920
+  const scale = Math.max(sampleW / img.width, sampleH / img.height);
+  const drawW = img.width * scale;
+  const drawH = img.height * scale;
+  ctx.drawImage(img, (sampleW - drawW) / 2, (sampleH - drawH) / 2, drawW, drawH);
+
+  const imgData = ctx.getImageData(0, 0, sampleW, sampleH);
+  const buckets = new Map();
+  const fallbackBuckets = new Map();
+
+  let ex0 = -1;
+  let ey0 = -1;
+  let ex1 = -1;
+  let ey1 = -1;
+  if (excludeRect && Number.isFinite(excludeRect.w) && Number.isFinite(excludeRect.h)) {
+    // Expande ligeramente 12 px para excluir también el marco blanco inmediato alrededor de la grilla
+    ex0 = Math.floor(((excludeRect.x - 12) / 1080) * sampleW);
+    ey0 = Math.floor(((excludeRect.y - 12) / 1920) * sampleH);
+    ex1 = Math.ceil(((excludeRect.x + excludeRect.w + 12) / 1080) * sampleW);
+    ey1 = Math.ceil(((excludeRect.y + excludeRect.h + 12) / 1920) * sampleH);
+  }
+
+  sampleImageDataIntoBuckets(imgData, buckets, fallbackBuckets, 1.0, (x, y) => {
+    return x >= ex0 && x <= ex1 && y >= ey0 && y <= ey1;
+  });
+
+  return finalizeThreeColorPalette(buckets, fallbackBuckets);
+}
+
+function sampleImageDataIntoBuckets(imgData, buckets, fallbackBuckets, weight, skipPredicate = null) {
+  const { data, width, height } = imgData;
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (skipPredicate && skipPredicate(x, y)) continue;
+
+      const i = (y * width + x) * 4;
       const r = data[i];
       const g = data[i + 1];
       const b = data[i + 2];
@@ -63,17 +141,13 @@ export async function extractPaletteFromImages(sourcesArray = []) {
 
       accumulateBucket(buckets, key, r, g, b, s, weight);
     }
-  });
+  }
+}
 
+function finalizeThreeColorPalette(buckets, fallbackBuckets) {
   const activeMap = buckets.size > 0 ? buckets : fallbackBuckets;
   if (activeMap.size === 0) {
-    return {
-      bg: '#E2C530',
-      primary: '#003C38',
-      secondary: '#C7A91E',
-      accent: '#10B981',
-      text: '#FFFFFF'
-    };
+    return deriveFullPalette('#E2C530', '#003C38', '#10B981');
   }
 
   const ranked = Array.from(activeMap.values())
@@ -96,14 +170,42 @@ export async function extractPaletteFromImages(sourcesArray = []) {
 
   const dominants = [];
   for (const candidate of ranked) {
-    const isDistinct = dominants.every((d) => colorDistance(d, candidate) >= 56);
+    const isDistinct = dominants.every((d) => colorDistance(d, candidate) >= 54);
     if (isDistinct) dominants.push(candidate);
     if (dominants.length === 4) break;
   }
-
   if (dominants.length === 0) dominants.push(ranked[0]);
 
-  return buildHarmonicPalette(dominants);
+  const byLum = [...dominants].sort((a, b) => a.lum - b.lum);
+  const bySat = [...dominants].sort((a, b) => b.sat - a.sat);
+
+  // 1. Principal (oscuro y legible sobre blanco y sobre el fondo)
+  let primary = byLum[0].hex;
+  let guard = 0;
+  while (getContrastRatio(primary, '#FFFFFF') < 4.5 && guard < 8) {
+    primary = darkenHex(primary, 12);
+    guard++;
+  }
+
+  // 2. Fondo (claro o medio-vibrante que contraste con primary)
+  let bg = dominants.length > 1 ? byLum[byLum.length - 1].hex : lightenHex(dominants[0].hex, 42);
+  if (getContrastRatio(bg, primary) < 4.2) {
+    let lighter = bg;
+    let steps = 0;
+    while (getContrastRatio(lighter, primary) < 4.5 && steps < 8) {
+      lighter = lightenHex(lighter, 14);
+      steps++;
+    }
+    bg = lighter;
+  }
+
+  // 3. Acento (el más vibrante distinto del fondo para que la insignia del precio destaque)
+  let accent = bySat.find((c) => colorDistance(c, hexToRgb(bg)) >= 58)?.hex || bySat[0].hex;
+  if (getContrastRatio(accent, bg) < 2.2) {
+    accent = getRelativeLuminance(bg) > 0.45 ? darkenHex(accent, 34) : lightenHex(accent, 34);
+  }
+
+  return deriveFullPalette(bg, primary, accent);
 }
 
 function accumulateBucket(map, key, r, g, b, s, weight = 1) {
@@ -119,39 +221,10 @@ function accumulateBucket(map, key, r, g, b, s, weight = 1) {
   bucket.sSum += s * weight;
 }
 
-function buildHarmonicPalette(dominants) {
-  const byLum = [...dominants].sort((a, b) => a.lum - b.lum);
-  const bySat = [...dominants].sort((a, b) => b.sat - a.sat);
-
-  let primary = byLum[0].hex;
-  let guard = 0;
-  while (getContrastRatio(primary, '#FFFFFF') < 4.5 && guard < 8) {
-    primary = darkenHex(primary, 12);
-    guard++;
-  }
-
-  let bg = dominants.length > 1 ? byLum[byLum.length - 1].hex : lightenHex(dominants[0].hex, 42);
-  if (getContrastRatio(bg, primary) < 4.2) {
-    let lighter = bg;
-    let steps = 0;
-    while (getContrastRatio(lighter, primary) < 4.5 && steps < 8) {
-      lighter = lightenHex(lighter, 14);
-      steps++;
-    }
-    bg = lighter;
-  }
-
-  let secondary = dominants.length >= 3 ? dominants[1].hex : darkenHex(bg, 28);
-  if (colorDistance(hexToRgb(bg), hexToRgb(secondary)) < 32) {
-    secondary = darkenHex(bg, 30);
-  }
-
-  const accent = bySat[0].hex;
-  const text = getContrastRatio(primary, '#FFFFFF') >= getContrastRatio(primary, '#0F172A')
+export function getBestTextOnBg(bgHex) {
+  return getContrastRatio(bgHex, '#FFFFFF') >= getContrastRatio(bgHex, '#0F172A')
     ? '#FFFFFF'
     : '#0F172A';
-
-  return { bg, primary, secondary, accent, text };
 }
 
 export function lightenHex(hex, percent = 18) {
@@ -181,6 +254,11 @@ export function getContrastRatio(hex1, hex2) {
   const bright = Math.max(l1, l2);
   const dark = Math.min(l1, l2);
   return (bright + 0.05) / (dark + 0.05);
+}
+
+function normalizeHex(hex, fallback) {
+  const clean = String(hex || '').trim();
+  return /^#[0-9A-Fa-f]{6}$/.test(clean) ? clean.toUpperCase() : fallback;
 }
 
 function getRelativeLuminanceRgb(r, g, b) {
