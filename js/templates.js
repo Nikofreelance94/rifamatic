@@ -1,6 +1,7 @@
 /**
- * RIFAMATIC — Plantillas, Presets Tipográficos, Países y Defaults (Fase 12)
+ * RIFAMATIC — Plantilla Maestra 9:16, 5 Atmósferas Canvas 2D y Tipografías (Fase 13)
  */
+import { deriveFullPalette } from './colorExtractor.js';
 
 export const DEFAULT_TEMPLATE_ID = 'maestra-illustrator';
 
@@ -11,25 +12,18 @@ export const DEFAULT_GRID_RECT = {
   h: 1000
 };
 
-export const PHONE_COUNTRIES = [
-  { code: '+57', label: '🇨🇴 Colombia (+57)' },
-  { code: '+52', label: '🇲🇽 México (+52)' },
-  { code: '+51', label: '🇵🇪 Perú (+51)' },
-  { code: '+56', label: '🇨🇱 Chile (+56)' },
-  { code: '+54', label: '🇦🇷 Argentina (+54)' },
-  { code: '+593', label: '🇪🇨 Ecuador (+593)' },
-  { code: '+58', label: '🇻🇪 Venezuela (+58)' },
-  { code: '+507', label: '🇵🇦 Panamá (+507)' },
-  { code: '+506', label: '🇨🇷 Costa Rica (+506)' },
-  { code: '+34', label: '🇪🇸 España (+34)' },
-  { code: '+1', label: '🇺🇸 EE. UU. / Canadá (+1)' }
-];
+export const BG_STYLES = {
+  'spotlight-bokeh': 'Luz de estudio + Bokeh y destellos (Recomendado)',
+  'sunburst-festivo': 'Rayos festivos + Confeti geométrico',
+  'editorial-clean': 'Editorial limpio + Trazos Illustrator',
+  'confetti-dots': 'Trama halftone + Acentos circulares',
+  'solid-minimal': 'Minimalista con viñeta suave'
+};
 
 export const FONT_PRESETS = {
   moderno: {
     id: 'moderno',
     label: 'Emprendimiento / Moderno (League Spartan + Roboto)',
-    mood: 'moderno, limpio, comercial y geométrico',
     displayFamily: '"League Spartan", sans-serif',
     displayWeight: 800,
     bodyFamily: '"Roboto", sans-serif',
@@ -45,7 +39,6 @@ export const FONT_PRESETS = {
   festivo: {
     id: 'festivo',
     label: 'Navidad / Celebración (Pacifico + Montserrat)',
-    mood: 'festivo, cálido, alegre y celebratorio',
     displayFamily: '"Pacifico", cursive',
     displayWeight: 400,
     bodyFamily: '"Montserrat", sans-serif',
@@ -60,7 +53,6 @@ export const FONT_PRESETS = {
   artesanal: {
     id: 'artesanal',
     label: 'Artesanal / Infantil / Mascotas (Fredoka + Quicksand)',
-    mood: 'artesanal, amigable, orgánico y tierno',
     displayFamily: '"Fredoka", sans-serif',
     displayWeight: 700,
     bodyFamily: '"Quicksand", sans-serif',
@@ -76,7 +68,6 @@ export const FONT_PRESETS = {
   impacto: {
     id: 'impacto',
     label: 'Dinero / Tecnología / Motos (Lilita One + Montserrat)',
-    mood: 'dinámico, audaz, energético y de alto impacto',
     displayFamily: '"Lilita One", sans-serif',
     displayWeight: 400,
     bodyFamily: '"Montserrat", sans-serif',
@@ -91,7 +82,6 @@ export const FONT_PRESETS = {
   elegante: {
     id: 'elegante',
     label: 'Gala / Belleza / Joyería (Playfair Display + Lato)',
-    mood: 'sofisticado, elegante, editorial y refinado',
     displayFamily: '"Playfair Display", serif',
     displayWeight: 700,
     bodyFamily: '"Lato", sans-serif',
@@ -104,35 +94,20 @@ export const FONT_PRESETS = {
   }
 };
 
-export const BG_STYLES = {
-  'ai-image': 'Fondo temático IA automático (Recomendado)',
-  'radial-soft': 'Degradado circular suave',
-  'radial-bicolor': 'Degradado circular bicolor (Fondo → Secundario)',
-  solid: 'Fondo sólido plano'
-};
-
-export const OVERLAY_MODES = {
-  ai: 'Adornos temáticos IA (Automático)',
-  default: 'Originales del montaje (Illustrator)',
-  none: 'Sin adornos vectoriales'
-};
-
 export const MASTER_PALETTE_DEFAULTS = {
   bg: '#E2C530',
   primary: '#003C38',
-  secondary: '#FFFFFF',
-  accent: '#003C38',
+  secondary: '#AD9620',
+  accent: '#10B981',
   text: '#FFFFFF',
+  accent_text: '#052E16',
   template_id: DEFAULT_TEMPLATE_ID,
   design_mode: 'ai-studio',
   mark_mode: 'emoji',
   start_at_one: false,
   font_preset: 'moderno',
-  bg_style: 'ai-image',
-  overlay_mode: 'ai',
-  ai_overlay_paths: [],
-  ai_bg_url: null,
-  ai_bg_generations: 0,
+  bg_style: 'spotlight-bokeh',
+  prize_sticker_outline: true,
   phone_country: '+57',
   custom_bg_url: null,
   canva_transparent_free_cells: false,
@@ -144,13 +119,6 @@ const MASTER_TEMPLATE_SPEC = {
   name: 'Montaje Maestro 9:16',
   width: 1080,
   height: 1920,
-  defaultPalette: {
-    bg: '#E2C530',
-    primary: '#003C38',
-    secondary: '#FFFFFF',
-    accent: '#003C38',
-    text: '#FFFFFF'
-  },
   core: {
     card: { x: 40, y: 498, w: 1000, h: 1000, radius: 28, fill: '#FFFFFF' },
     safe: { x: 85, y: 546, w: 910, h: 910 }
@@ -160,12 +128,12 @@ const MASTER_TEMPLATE_SPEC = {
     logoBox: { x: 16, y: 158, w: 210, h: 250 },
     title: {
       x: 225,
-      y: 158,
+      y: 150,
       maxWidth: 810,
-      maxFontSize: 120,
-      minFontSize: 44,
+      maxFontSize: 112,
+      minFontSize: 46,
       strokeColor: '#FFFFFF',
-      strokeWidth: 12
+      strokeWidth: 11
     },
     dateBar: {
       x: 0,
@@ -173,38 +141,34 @@ const MASTER_TEMPLATE_SPEC = {
       w: 1080,
       h: 52,
       maxWidth: 1020,
-      maxFontSize: 42,
-      minFontSize: 22,
-      textColor: '#FFFFFF'
+      maxFontSize: 38,
+      minFontSize: 22
     },
     description: {
       x: 62,
-      y: 1538,
-      maxWidth: 530,
-      fontSize: 38,
-      minFontSize: 28,
-      lineHeight: 42,
+      y: 1542,
+      maxWidth: 522,
+      fontSize: 36,
+      minFontSize: 26,
       maxLines: 6
     },
-    price: {
-      x: 1020,
-      valueY: 1672,
-      maxWidth: 410,
-      maxFontSize: 80,
-      minFontSize: 38,
-      subtitleY: 1738,
-      subtitleSize: 72,
+    priceBadge: {
+      cx: 822,
+      cy: 1662,
+      w: 404,
+      h: 184,
+      radius: 34,
+      angleDeg: -3,
       subtitleText: 'el número'
     },
     contactBar: {
       x: 0,
       y: 1800,
       w: 1080,
-      h: 48,
+      h: 50,
       maxWidth: 1020,
       maxFontSize: 30,
       minFontSize: 18,
-      textColor: '#FFFFFF',
       prefix: 'Contacto/Pagos: '
     }
   },
@@ -234,10 +198,16 @@ export function getFontPreset(presetId) {
   return FONT_PRESETS[presetId] || FONT_PRESETS.moderno;
 }
 
+export function normalizeBgStyle(style) {
+  if (BG_STYLES[style]) return style;
+  if (style === 'solid') return 'solid-minimal';
+  return 'spotlight-bokeh';
+}
+
 export function normalizeGridRect(rect) {
   const r = rect && typeof rect === 'object' ? rect : {};
-  const w = clampInt(r.w, 300, 1080, DEFAULT_GRID_RECT.w);
-  const h = clampInt(r.h, 300, 1500, DEFAULT_GRID_RECT.h);
+  const w = clampInt(r.w, 260, 1080, DEFAULT_GRID_RECT.w);
+  const h = clampInt(r.h, 260, 1500, DEFAULT_GRID_RECT.h);
   const x = clampInt(r.x, 0, Math.max(0, 1080 - w), DEFAULT_GRID_RECT.x);
   const y = clampInt(r.y, 0, Math.max(0, 1920 - h), DEFAULT_GRID_RECT.y);
   return { x, y, w, h };
@@ -287,19 +257,23 @@ export function loadFontPreset(presetId) {
 export function resolveRaffleDesign(raffle) {
   const raw = raffle?.palette || {};
   const template = getTemplateById(raw.template_id);
+  const derivedColors = deriveFullPalette(
+    raw.bg || MASTER_PALETTE_DEFAULTS.bg,
+    raw.primary || MASTER_PALETTE_DEFAULTS.primary,
+    raw.accent || MASTER_PALETTE_DEFAULTS.accent
+  );
+
   const palette = {
     ...MASTER_PALETTE_DEFAULTS,
-    ...template.defaultPalette,
     ...raw,
+    ...derivedColors,
     start_at_one: false,
     design_mode: raw.design_mode === 'canva-custom' ? 'canva-custom' : 'ai-studio',
+    bg_style: normalizeBgStyle(raw.bg_style),
+    prize_sticker_outline: raw.prize_sticker_outline !== false,
     grid_rect: normalizeGridRect(raw.grid_rect)
   };
-  const fontPreset = getFontPreset(palette.font_preset);
 
-  return {
-    template,
-    palette,
-    fontPreset
-  };
+  const fontPreset = getFontPreset(palette.font_preset);
+  return { template, palette, fontPreset };
 }
