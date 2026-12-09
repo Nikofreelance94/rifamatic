@@ -1257,3 +1257,15 @@ function escapeHtml(str) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[m]));
 }
+export function formatDrawDate(isoDate) {
+  if (!isoDate) return 'Sin fecha';
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return 'Sin fecha';
+
+  return date.toLocaleDateString('es-CO', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC'
+  });
+}
