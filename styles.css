@@ -769,6 +769,102 @@ input:focus, select:focus, textarea:focus {
     grid-template-columns: 1fr 190px;
   }
 }
+
+/* Fase 13: Paleta 3 colores, detalles Canva y catálogo de emojis */
+.palette-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.65rem;
+}
+
+input[type="date"] {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+  font: inherit;
+  color-scheme: dark;
+}
+
+.canva-status-banner {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #a7f3d0;
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+}
+
+.canva-details {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+}
+
+.canva-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  user-select: none;
+}
+
+.canva-details[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.emoji-modal-card {
+  max-width: 400px;
+}
+
+.emoji-picker-host {
+  min-height: 320px;
+  max-height: 62vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.emoji-picker-host emoji-picker {
+  width: 100%;
+  height: 360px;
+  --background: #0f172a;
+  --border-color: #334155;
+  --input-border-color: #334155;
+  --input-font-color: #f8fafc;
+  --category-font-color: #94a3b8;
+  --indicator-color: #f59e0b;
+}
+
+.fallback-emoji-cat h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.fallback-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 0.3rem;
+}
+
+.fallback-emoji-btn {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.35rem;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.fallback-emoji-btn:hover {
+  border-color: var(--primary);
+}
+
 /* Responsive Desktop */
 @media (min-width: 768px) {
   .user-badge { display: inline; }
