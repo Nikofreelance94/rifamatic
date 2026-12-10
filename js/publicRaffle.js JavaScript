@@ -1,0 +1,232 @@
+import { supabase, formatCurrency, formatDrawDate, showToast } from './supabaseClient.js';
+import { getBestTextOnBg } from './colorExtractor.js';
+import { resolveRaffleDesign } from './templates.js';
+
+const TOTAL_TICKETS = 100;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const loadingEl = document.getElementById('public-loading');
+const notFoundEl = document.getElementById('public-not-found');
+const contentEl = document.getElementById('public-content');
+const btnRefresh = document.getElementById('btn-public-refresh');
+
+const pubLogo = document.getElementById('pub-logo');
+const pubPrizeImg = document.getElementById('pub-prize-img');
+const pubTitle = document.getElementById('pub-title');
+const pubPrizeName = document.getElementById('pub-prize-name');
+const pubPrice = document.getElementById('pub-price');
+const pubDate = document.getElementById('pub-date');
+const pubLottery = document.getElementById('pub-lottery');
+const pubAvailableCount = document.getElementById('pub-available-count');
+const pubWinnerBanner = document.getElementById('pub-winner-banner');
+const pubGrid = document.getElementById('public-tickets-grid');
+
+const reserveBar = document.getElementById('public-reserve-bar');
+const pubSelectedList = document.getElementById('pub-selected-list');
+const pubSelectedTotal = document.getElementById('pub-selected-total');
+const btnPubClear = document.getElementById('btn-pub-clear');
+const btnPubWhatsapp = document.getElementById('btn-pub-whatsapp');
+
+let raffleId = null;
+let publicRaffle = null;
+let occupiedSet = new Set();
+const selectedSet = new Set();
+
+init();
+
+function init() {
+  const params = new URLSearchParams(window.location.search);
+  raffleId = (params.get('id') || '').trim();
+
+  if (!raffleId || !UUID_REGEX.test(raffleId)) {
+    showNotFound();
+    return;
+  }
+
+  btnRefresh.addEventListener('click', () => loadPublicRaffle(true));
+  btnPubClear.addEventListener('click', () => {
+    selectedSet.clear();
+    renderBoard();
+    updateReserveBar();
+  });
+
+  loadPublicRaffle(false);
+}
+
+async function loadPublicRaffle(isManualRefresh) {
+  if (isManualRefresh) {
+    btnRefresh.disabled = true;
+    btnRefresh.textContent = '⏳ Actualizando...';
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('get_public_raffle', {
+      p_raffle_id: raffleId
+    });
+
+    if (error || !data) {
+      showNotFound();
+      return;
+    }
+
+    publicRaffle = data;
+    occupiedSet = new Set(Array.isArray(data.occupied_numbers) ? data.occupied_numbers.map(Number) : []);
+
+    // Descarta números seleccionados que se hayan ocupado desde la última carga
+    let removedConflicts = 0;
+    Array.from(selectedSet).forEach((num) => {
+      if (occupiedSet.has(num)) {
+        selectedSet.delete(num);
+        removedConflicts++;
+      }
+    });
+
+    applyBrandTheme(data);
+    renderHeader(data);
+    renderBoard();
+    updateReserveBar();
+
+    loadingEl.classList.add('hidden');
+    notFoundEl.classList.add('hidden');
+    contentEl.classList.remove('hidden');
+    btnRefresh.classList.remove('hidden');
+
+    if (isManualRefresh) {
+      showToast(
+        removedConflicts > 0
+          ? `Tablero actualizado. ${removedConflicts} número(s) ya fueron apartados por otra persona.`
+          : 'Disponibilidad actualizada en tiempo real.',
+        removedConflicts > 0 ? 'warn' : 'success'
+      );
+    }
+  } catch (err) {
+    if (!publicRaffle) {
+      showNotFound();
+    } else {
+      showToast(`No se pudo actualizar: ${err.message}`, 'error');
+    }
+  } finally {
+    btnRefresh.disabled = false;
+    btnRefresh.textContent = '🔄 Actualizar';
+  }
+}
+
+function showNotFound() {
+  loadingEl.classList.add('hidden');
+  contentEl.classList.add('hidden');
+  reserveBar.classList.add('hidden');
+  notFoundEl.classList.remove('hidden');
+}
+
+function applyBrandTheme(raffle) {
+  const { palette } = resolveRaffleDesign(raffle);
+  const root = document.documentElement;
+  root.style.setProperty('--pub-bg', palette.bg);
+  root.style.setProperty('--pub-primary', palette.primary);
+  root.style.setProperty('--pub-accent', palette.accent);
+  root.style.setProperty('--pub-accent-text', getBestTextOnBg(palette.accent));
+}
+
+function renderHeader(r) {
+  document.title = `${r.title} — Reservar en Rifamatic`;
+  pubTitle.textContent = r.title || 'Rifa Virtual';
+  pubPrizeName.textContent = r.prize_name || '';
+  pubPrice.textContent = formatCurrency(r.ticket_price);
+  pubDate.textContent = formatDrawDate(r.draw_date);
+  pubLottery.textContent = r.lottery_info || 'Lotería oficial';
+
+  const available = Math.max(0, TOTAL_TICKETS - occupiedSet.size);
+  pubAvailableCount.textContent = `${available} disponibles de ${TOTAL_TICKETS}`;
+
+  if (r.logo_url) {
+    pubLogo.src = r.logo_url;
+    pubLogo.classList.remove('hidden');
+  } else {
+    pubLogo.classList.add('hidden');
+  }
+
+  if (r.prize_image_url) {
+    pubPrizeImg.src = r.prize_image_url;
+    pubPrizeImg.classList.remove('hidden');
+  } else {
+    pubPrizeImg.classList.add('hidden');
+  }
+
+  if (r.winner_number !== null && r.winner_number !== undefined) {
+    pubWinnerBanner.textContent = `🏆 Sorteo finalizado · Número ganador oficial: #${String(r.winner_number).padStart(2, '0')}`;
+    pubWinnerBanner.classList.remove('hidden');
+  } else {
+    pubWinnerBanner.classList.add('hidden');
+  }
+}
+
+function renderBoard() {
+  pubGrid.innerHTML = '';
+  const emoji = publicRaffle?.cover_emoji || '🎟️';
+
+  for (let i = 0; i < TOTAL_TICKETS; i++) {
+    const numStr = String(i).padStart(2, '0');
+    const isOccupied = occupiedSet.has(i);
+    const isSelected = !isOccupied && selectedSet.has(i);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `ticket-cell public-cell${isOccupied ? ' occupied' : ''}${isSelected ? ' selected' : ''}`;
+    btn.disabled = isOccupied;
+
+    if (isOccupied) {
+      btn.innerHTML = `
+        <span class="t-emoji" aria-hidden="true">${emoji}</span>
+        <span class="t-buyer">Ocupado</span>
+      `;
+      btn.setAttribute('aria-label', `Número ${numStr} ocupado`);
+    } else {
+      btn.innerHTML = `
+        ${isSelected ? '<span class="t-check" aria-hidden="true">✓</span>' : ''}
+        <span class="t-num">${numStr}</span>
+        <span class="t-buyer">${isSelected ? 'Elegido' : 'Libre'}</span>
+      `;
+      btn.setAttribute('aria-pressed', String(isSelected));
+      btn.addEventListener('click', () => {
+        if (selectedSet.has(i)) selectedSet.delete(i);
+        else selectedSet.add(i);
+        renderBoard();
+        updateReserveBar();
+      });
+    }
+
+    pubGrid.appendChild(btn);
+  }
+}
+
+function updateReserveBar() {
+  const count = selectedSet.size;
+  reserveBar.classList.toggle('hidden', count === 0);
+  document.body.classList.toggle('has-sticky-bar', count > 0);
+
+  if (count === 0 || !publicRaffle) return;
+
+  const sorted = Array.from(selectedSet).sort((a, b) => a - b);
+  const formattedNums = sorted.map((n) => `#${String(n).padStart(2, '0')}`);
+  const price = Number(publicRaffle.ticket_price || 0);
+  const total = count * price;
+
+  pubSelectedList.textContent = formattedNums.length <= 6
+    ? formattedNums.join(', ')
+    : `${formattedNums.slice(0, 6).join(', ')} (+${formattedNums.length - 6} más)`;
+
+  pubSelectedTotal.textContent = `${count} × ${formatCurrency(price)} = ${formatCurrency(total)}`;
+
+  const countryDigits = String(publicRaffle.palette?.phone_country || '+57').replace(/\D/g, '') || '57';
+  const phoneDigits = String(publicRaffle.payment_info || '').replace(/\D/g, '').slice(0, 10);
+
+  const msg = `¡Hola! Quiero apartar ${count === 1 ? 'este número' : 'estos números'} de la rifa "${publicRaffle.title}": ${formattedNums.join(', ')} (Total: ${formatCurrency(total)}). ¿Me confirmas disponibilidad y datos de pago?`;
+
+  if (phoneDigits.length === 10) {
+    btnPubWhatsapp.href = `https://wa.me/${countryDigits}${phoneDigits}?text=${encodeURIComponent(msg)}`;
+    btnPubWhatsapp.classList.remove('disabled');
+  } else {
+    btnPubWhatsapp.href = '#';
+    btnPubWhatsapp.classList.add('disabled');
+  }
+}
