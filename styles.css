@@ -865,6 +865,308 @@ input[type="date"] {
   border-color: var(--primary);
 }
 
+
+/* ============================================================================
+ * FASE 14: Selección múltiple, Enlace público, Vista reservar.html y Footer
+ * ========================================================================== */
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-shell {
+  min-height: auto;
+  flex: 1;
+}
+
+.app-shell,
+.public-main {
+  flex: 1;
+  width: 100%;
+}
+
+/* Barra de enlace público en el espacio de trabajo */
+.public-link-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.public-link-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1;
+  min-width: 220px;
+}
+
+.public-link-meta input {
+  font-size: 0.82rem;
+  padding: 0.45rem 0.65rem;
+  color: var(--muted);
+}
+
+.public-link-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.public-link-actions a.btn {
+  text-decoration: none;
+}
+
+/* Toolbar operativa de Boletas */
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.toggle-pill-btn.active {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* Celda seleccionada (en boletas y en reservar.html) */
+.ticket-cell {
+  position: relative;
+}
+
+.ticket-cell.selected {
+  border: 2px solid var(--primary) !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+  transform: translateY(-1px);
+}
+
+.ticket-cell .t-check {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #0f172a;
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+#tab-tickets.has-multi-bar,
+body.has-sticky-bar .public-main {
+  padding-bottom: 5.5rem;
+}
+
+/* Barra fija inferior compartida (Multi-selección y Reserva WhatsApp) */
+.sticky-action-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 120;
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--border);
+  padding: 0.8rem 1rem;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.sticky-action-inner {
+  max-width: 1140px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.sticky-action-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.92rem;
+}
+
+.sticky-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Página pública reservar.html */
+.public-hero {
+  border-top: 4px solid var(--pub-accent, var(--primary));
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.public-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.public-logo {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 6px;
+}
+
+.public-hero-info {
+  flex: 1;
+  min-width: 200px;
+}
+
+.public-hero-info h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.45rem;
+}
+
+.public-hero-info p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.public-prize-img {
+  width: 104px;
+  height: 104px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 6px;
+}
+
+.public-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+}
+
+.public-meta-pill {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.public-meta-avail {
+  border-color: var(--pub-accent, var(--accent));
+}
+
+.public-winner-banner {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid var(--accent);
+  color: #a7f3d0;
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.public-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--muted);
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+}
+.legend-dot.free { background: var(--surface-2); border: 1px solid var(--border); }
+.legend-dot.chosen { background: var(--pub-accent, var(--primary)); }
+.legend-dot.taken { background: #475569; opacity: 0.5; }
+
+.public-cell.occupied {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: #131c2e;
+}
+
+.public-cell .t-emoji {
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+
+.public-cell.selected {
+  border-color: var(--pub-accent, var(--accent)) !important;
+  background: rgba(16, 185, 129, 0.14);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+}
+
+.public-cell.selected .t-check {
+  background: var(--pub-accent, var(--accent));
+  color: var(--pub-accent-text, #052e16);
+}
+
+.btn-whatsapp {
+  background: #25d366;
+  color: #052e16;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.btn-whatsapp:hover {
+  background: #1ebe5d;
+}
+
+.btn-whatsapp.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Pie de página discreto con firma de Nikofreelance */
+.site-footer {
+  text-align: center;
+  padding: 1.15rem 1rem 1.4rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  border-top: 1px solid rgba(51, 65, 85, 0.45);
+  margin-top: auto;
+}
+
+.site-footer a {
+  color: var(--text);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.site-footer a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+@media (min-width: 768px) {
+  .public-meta-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
 /* Responsive Desktop */
 @media (min-width: 768px) {
   .user-badge { display: inline; }
