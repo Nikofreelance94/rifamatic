@@ -111,9 +111,9 @@ export const MASTER_PALETTE_DEFAULTS = {
   phone_country: '+57',
   custom_bg_url: null,
   canva_transparent_free_cells: false,
-  grid_rect: { ...DEFAULT_GRID_RECT }
+  grid_rect: { ...DEFAULT_GRID_RECT },
+  hide_watermark: false
 };
-
 const MASTER_TEMPLATE_SPEC = {
   id: DEFAULT_TEMPLATE_ID,
   name: 'Montaje Maestro 9:16',
