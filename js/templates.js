@@ -263,7 +263,7 @@ export function resolveRaffleDesign(raffle) {
     raw.accent || MASTER_PALETTE_DEFAULTS.accent
   );
 
-  const palette = {
+const palette = {
     ...MASTER_PALETTE_DEFAULTS,
     ...raw,
     ...derivedColors,
@@ -271,7 +271,8 @@ export function resolveRaffleDesign(raffle) {
     design_mode: raw.design_mode === 'canva-custom' ? 'canva-custom' : 'ai-studio',
     bg_style: normalizeBgStyle(raw.bg_style),
     prize_sticker_outline: raw.prize_sticker_outline !== false,
-    grid_rect: normalizeGridRect(raw.grid_rect)
+    grid_rect: normalizeGridRect(raw.grid_rect),
+    hide_watermark: Boolean(raw.hide_watermark)
   };
 
   const fontPreset = getFontPreset(palette.font_preset);
