@@ -35,6 +35,9 @@ export async function renderPost(mode, canvas, raffle, ticketsMap) {
       loadImageCORS(palette.custom_bg_url)
     ]);
     renderCanvaCustomPost(ctx, mode, template, raffle, palette, fontPreset, ticketsMap, canvaBgImg);
+    if (!palette.hide_watermark) {
+      drawViralWatermark(ctx, template, palette, fontPreset, true);
+    }
     return;
   }
 
@@ -59,6 +62,11 @@ export async function renderPost(mode, canvas, raffle, ticketsMap) {
   // CAPA 4: Trazos originales de Illustrator únicamente en atmósfera 'editorial-clean'
   if (palette.bg_style === 'editorial-clean') {
     drawIllustratorOverlay(ctx, template, palette);
+  }
+
+  // CAPA 5: Firma viral discreta (Fase 14)
+  if (!palette.hide_watermark) {
+    drawViralWatermark(ctx, template, palette, fontPreset, false);
   }
 }
 
@@ -124,6 +132,56 @@ export function downloadCanvasPNG(canvas, filename) {
   link.click();
 }
 
+/**
+ * Convierte el Canvas actual en un objeto File PNG listo para Web Share API.
+ */
+export function canvasToPngFile(canvas, filename) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('No se pudo generar el archivo PNG desde el lienzo.'));
+        return;
+      }
+      resolve(new File([blob], filename, { type: 'image/png' }));
+    }, 'image/png', 1.0);
+  });
+}
+
+/* ============================================================================
+ * FIRMA VIRAL DISCRETA EN LOS 3 POSTS PNG (FASE 14)
+ * ========================================================================== */
+function drawViralWatermark(ctx, template, palette, fontPreset, isCanvaMode) {
+  const cx = template.width / 2; // 540
+  const cy = 1886;               // Margen inferior seguro (debajo de contactBar y: 1800..1850)
+  const label = 'Creado con Rifamatic';
+
+  ctx.save();
+  ctx.font = `600 22px ${fontPreset?.bodyFamily || 'system-ui, sans-serif'}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (isCanvaMode) {
+    const textW = ctx.measureText(label).width;
+    const pillW = Math.round(textW + 34);
+    const pillH = 34;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    roundRect(ctx, cx - pillW / 2, cy - pillH / 2, pillW, pillH, pillH / 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
+    ctx.fillText(label, cx, cy + 1);
+  } else {
+    const bottomHex = palette.secondary || palette.bg || '#E2C530';
+    const textColor = getBestTextOnBg(bottomHex);
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = textColor;
+    ctx.fillText(label, cx, cy);
+  }
+
+  ctx.restore();
+}
+
 /* ============================================================================
  * MODO "TRAE TU DISEÑO DE CANVA"
  * ========================================================================== */
@@ -147,23 +205,19 @@ function renderCanvaCustomPost(ctx, mode, template, raffle, palette, fontPreset,
     drawSolidCard(ctx, rect.x, rect.y, rect.w, rect.h, 24);
     const pad = Math.round(Math.min(rect.w, rect.h) * 0.055);
     renderCollectionCore(ctx, { x: rect.x + pad, y: rect.y + pad, w: rect.w - pad * 2, h: rect.h - pad * 2 }, palette, fontPreset);
-    return;
-  }
-
-  if (mode === 'winner') {
+  } else if (mode === 'winner') {
     drawSolidCard(ctx, rect.x, rect.y, rect.w, rect.h, 24);
     const pad = Math.round(Math.min(rect.w, rect.h) * 0.055);
     renderWinnerCore(ctx, { x: rect.x + pad, y: rect.y + pad, w: rect.w - pad * 2, h: rect.h - pad * 2 }, raffle, palette, fontPreset, ticketsMap);
-    return;
-  }
-
-  const transparentFree = Boolean(palette.canva_transparent_free_cells);
-  if (transparentFree) {
-    renderSalesGrid00to99(ctx, rect, raffle, palette, fontPreset, ticketsMap, { transparentFree: true });
   } else {
-    drawSolidCard(ctx, rect.x, rect.y, rect.w, rect.h, 24);
-    const pad = Math.round(Math.min(rect.w, rect.h) * 0.04);
-    renderSalesGrid00to99(ctx, { x: rect.x + pad, y: rect.y + pad, w: rect.w - pad * 2, h: rect.h - pad * 2 }, raffle, palette, fontPreset, ticketsMap, { transparentFree: false });
+    const transparentFree = Boolean(palette.canva_transparent_free_cells);
+    if (transparentFree) {
+      renderSalesGrid00to99(ctx, rect, raffle, palette, fontPreset, ticketsMap, { transparentFree: true });
+    } else {
+      drawSolidCard(ctx, rect.x, rect.y, rect.w, rect.h, 24);
+      const pad = Math.round(Math.min(rect.w, rect.h) * 0.04);
+      renderSalesGrid00to99(ctx, { x: rect.x + pad, y: rect.y + pad, w: rect.w - pad * 2, h: rect.h - pad * 2 }, raffle, palette, fontPreset, ticketsMap, { transparentFree: false });
+    }
   }
 }
 
@@ -176,7 +230,6 @@ function drawEditorialBackground(ctx, template, palette) {
   const lightBg = lightenHex(palette.bg, 20);
   const deepBg = palette.secondary || darkenHex(palette.bg, 24);
 
-  // Base radial atmosférica centrada detrás del premio (x: 540, y: 420)
   const baseGrad = ctx.createRadialGradient(540, 420, 40, 540, 420, 1580);
   if (style === 'solid-minimal') {
     baseGrad.addColorStop(0, lightenHex(palette.bg, 6));
@@ -206,14 +259,12 @@ function drawEditorialBackground(ctx, template, palette) {
 function drawAtmosphereSpotlightBokeh(ctx, palette) {
   ctx.save();
 
-  // Halo luminoso detrás del premio
   const glow = ctx.createRadialGradient(560, 355, 20, 560, 355, 420);
   glow.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
   glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 1080, 760);
 
-  // Círculos bokeh translúcidos SOLO en esquinas superiores e inferiores (nunca en núcleo)
   const bokehs = [
     [95, 78, 86, '#FFFFFF', 0.14],
     [185, 138, 42, palette.accent, 0.18],
@@ -238,7 +289,6 @@ function drawAtmosphereSpotlightBokeh(ctx, palette) {
     ctx.fill();
   });
 
-  // Destellos limpios de 4 puntas en márgenes superiores e inferiores
   const sparkles = [
     [142, 68, 22, '#FFFFFF', 0.72],
     [892, 92, 26, '#FFFFFF', 0.75],
@@ -274,7 +324,6 @@ function drawAtmosphereSunburst(ctx, palette) {
     ctx.fill();
   }
 
-  // Confeti geométrico fino en bordes exteriores
   const pieces = [
     [82, 74, 24, 10, 0.4, palette.accent],
     [174, 106, 18, 8, -0.5, palette.primary],
@@ -303,7 +352,6 @@ function drawAtmosphereSunburst(ctx, palette) {
 
 function drawAtmosphereEditorialClean(ctx, template, palette) {
   ctx.save();
-  // Marco perimetral doble sutil
   ctx.strokeStyle = hexWithAlpha(palette.primary, 0.22);
   ctx.lineWidth = 3;
   roundRect(ctx, 20, 20, template.width - 40, template.height - 40, 26);
@@ -320,7 +368,6 @@ function drawAtmosphereConfettiDots(ctx, palette) {
   ctx.save();
   const spacing = 34;
 
-  // Trama halftone sutil en zona superior (y: 20..470) e inferior (y: 1535..1790)
   ctx.fillStyle = hexWithAlpha(palette.primary, 0.08);
   for (let y = 26; y < 470; y += spacing) {
     const rowShift = ((y / spacing) % 2) * (spacing / 2);
@@ -343,7 +390,6 @@ function drawAtmosphereConfettiDots(ctx, palette) {
     }
   }
 
-  // Acentos circulares limpios en color accent
   const accents = [
     [98, 92, 16], [192, 62, 10], [954, 110, 18], [1004, 294, 13],
     [936, 424, 11], [76, 444, 12], [612, 1560, 11], [1018, 1756, 14]
@@ -480,9 +526,6 @@ function renderSalesGrid00to99(ctx, bounds, raffle, palette, fontPreset, tickets
   ctx.restore();
 }
 
-/**
- * POST DE COBRO — Ícono vectorial nativo de advertencia + BOLETA SIN PAGAR NO PARTICIPA
- */
 function renderCollectionCore(ctx, safe, palette, fontPreset) {
   const inkColor = getReadableColorOnWhite(palette.primary);
   const pillFill = palette.primary || '#003C38';
@@ -498,7 +541,6 @@ function renderCollectionCore(ctx, safe, palette, fontPreset) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Marco interior punteado sutil
   ctx.strokeStyle = hexWithAlpha(inkColor, 0.16);
   ctx.lineWidth = Math.max(3, Math.round(minSide * 0.005));
   ctx.setLineDash([14, 10]);
@@ -506,12 +548,10 @@ function renderCollectionCore(ctx, safe, palette, fontPreset) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Ícono vectorial nativo de advertencia (triángulo redondeado + signo "!")
   const triSize = Math.round(minSide * 0.17);
   const triCy = safe.y + Math.round(safe.h * 0.17);
   drawVectorWarningIcon(ctx, centerX, triCy, triSize, iconFill, getBestTextOnBg(iconFill));
 
-  // Cintillo "AVISO IMPORTANTE"
   const pillW = Math.min(safe.w - 72, Math.round(safe.w * 0.62));
   const pillH = Math.max(48, Math.round(safe.h * 0.075));
   const pillY = triCy + Math.round(triSize * 0.72);
@@ -525,7 +565,6 @@ function renderCollectionCore(ctx, safe, palette, fontPreset) {
   ctx.fillStyle = pillText;
   ctx.fillText('AVISO IMPORTANTE', centerX, pillY + pillH / 2 + 1);
 
-  // Titular gigante balanceado
   const line1 = 'BOLETA SIN PAGAR';
   const line2 = 'NO PARTICIPA';
   const maxHeadlineW = safe.w - 72;
@@ -541,14 +580,12 @@ function renderCollectionCore(ctx, safe, palette, fontPreset) {
   ctx.fillText(line1, centerX, headBaseY - headlineSize * 0.56);
   ctx.fillText(line2, centerX, headBaseY + headlineSize * 0.58);
 
-  // Línea divisoria en color acento
   const divW = Math.round(safe.w * 0.34);
   const divY = headBaseY + headlineSize * 1.28;
   ctx.fillStyle = iconFill;
   roundRect(ctx, centerX - divW / 2, divY, divW, Math.max(6, Math.round(minSide * 0.01)), 5);
   ctx.fill();
 
-  // Subtítulo breve neutro
   const subMsg = 'Recuerda confirmar tu pago antes del sorteo';
   const subSize = fitFontSize(ctx, subMsg, safe.w - 84, Math.round(minSide * 0.042), 18, fontPreset.bodyWeight, fontPreset.bodyFamily);
   ctx.font = `${fontPreset.bodyWeight} ${subSize}px ${fontPreset.bodyFamily}`;
@@ -576,7 +613,6 @@ function drawVectorWarningIcon(ctx, cx, cy, size, fill, innerColor) {
   ctx.stroke();
   ctx.fill();
 
-  // Signo de exclamación limpio
   ctx.fillStyle = innerColor;
   const barW = Math.max(8, Math.round(size * 0.11));
   const barH = Math.round(size * 0.34);
@@ -589,9 +625,6 @@ function drawVectorWarningIcon(ctx, cx, cy, size, fill, innerColor) {
   ctx.restore();
 }
 
-/**
- * POST DE GANADOR — Confeti fino interior + Medalla bicolor (primary y accent) + Nombre gigante
- */
 function renderWinnerCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
   const inkColor = getReadableColorOnWhite(palette.primary);
   const pillFill = palette.primary || '#003C38';
@@ -607,7 +640,6 @@ function renderWinnerCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
 
   ctx.save();
 
-  // Confeti fino decorativo dentro de la tarjeta blanca
   const confetti = [
     [0.10, 0.18, 16, 7, 0.4, accentColor],
     [0.88, 0.16, 18, 7, -0.5, palette.bg],
@@ -631,7 +663,6 @@ function renderWinnerCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Cintillo superior
   const ribbonW = Math.min(safe.w - 40, Math.round(safe.w * 0.74));
   const ribbonH = Math.max(54, Math.round(safe.h * 0.09));
   const ribbonY = safe.y + Math.round(safe.h * 0.045);
@@ -645,7 +676,6 @@ function renderWinnerCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
   ctx.fillStyle = barTextColor;
   ctx.fillText('¡TENEMOS GANADOR!', centerX, ribbonY + ribbonH / 2 + 2);
 
-  // Medalla bicolor (aro exterior accent + núcleo primary)
   const medalY = safe.y + Math.round(safe.h * 0.43);
   const outerR = Math.round(minSide * 0.228);
   const innerR = Math.round(outerR * 0.86);
@@ -684,7 +714,6 @@ function renderWinnerCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
   ctx.fillStyle = barTextColor;
   ctx.fillText(winnerLabel, centerX, medalY + Math.round(innerR * 0.12));
 
-  // Nombre del ganador en gran formato
   const buyerText = winnerTicket
     ? winnerTicket.buyer_name
     : hasWinner
@@ -711,26 +740,22 @@ function renderWinnerCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
 }
 
 /* ============================================================================
- * CAPA 3 — 03_Marco_Fijo (Sticker Premio, Título 2 líneas, Insignia Precio -3°)
+ * CAPA 3 — 03_Marco_Fijo
  * ========================================================================== */
 function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets) {
   const f = template.frame;
   const barTextColor = palette.text || getBestTextOnBg(palette.primary);
 
-  // 1. Foto del premio con acabado Estudio / Sticker (contorno blanco 7px + sombra paralela)
   if (assets.prizeImg) {
     drawPrizeWithStudioFinish(ctx, assets.prizeImg, f.prizeBox, Boolean(palette.prize_sticker_outline));
   }
 
-  // 2. Logotipo del organizador
   if (assets.logoImg) {
     drawImageContain(ctx, assets.logoImg, f.logoBox.x, f.logoBox.y, f.logoBox.w, f.logoBox.h);
   }
 
-  // 3. Título principal (hasta 2 líneas balanceadas + contorno blanco + sombra suave)
   drawBalancedTitle(ctx, (raffle.title || 'Rifa Virtual').trim(), f.title, palette, fontPreset);
 
-  // 4. Franja fecha (solo fecha) y lotería
   ctx.save();
   ctx.fillStyle = palette.primary;
   ctx.fillRect(f.dateBar.x, f.dateBar.y, f.dateBar.w, f.dateBar.h);
@@ -747,7 +772,6 @@ function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets)
   ctx.fillText(dateText, template.width / 2, f.dateBar.y + f.dateBar.h / 2 + 1);
   ctx.restore();
 
-  // 5. Descripción del premio en 6 renglones equilibrados
   ctx.save();
   ctx.fillStyle = palette.primary;
   ctx.textAlign = 'left';
@@ -755,10 +779,8 @@ function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets)
   drawBalancedDescription(ctx, raffle.prize_name || '', f.description, fontPreset);
   ctx.restore();
 
-  // 6. Insignia destacada para el Precio (color accent, -3°, sombra y contraste automático)
   drawPriceBadge(ctx, formatCurrency(raffle.ticket_price), f.priceBadge, palette, fontPreset);
 
-  // 7. Franja contacto y pagos — Formato exacto: "Contacto/Pagos: 3102000000"
   ctx.save();
   ctx.fillStyle = palette.primary;
   ctx.fillRect(f.contactBar.x, f.contactBar.y, f.contactBar.w, f.contactBar.h);
@@ -776,10 +798,6 @@ function drawLayerFixedFrame(ctx, template, raffle, palette, fontPreset, assets)
   ctx.restore();
 }
 
-/**
- * Dibuja la foto del premio con sombra paralela realista y contorno blanco tipo sticker opcional
- * (8 desplazamientos radiales de 7 px en canvas temporal).
- */
 function drawPrizeWithStudioFinish(ctx, img, box, withStickerOutline) {
   const pad = withStickerOutline ? 10 : 0;
   const maxW = Math.max(10, box.w - pad * 2);
@@ -802,7 +820,6 @@ function drawPrizeWithStudioFinish(ctx, img, box, withStickerOutline) {
     return;
   }
 
-  // Canvas temporal para silueta blanca pura
   const outlinePx = 7;
   const silCanvas = document.createElement('canvas');
   silCanvas.width = drawW;
@@ -813,7 +830,6 @@ function drawPrizeWithStudioFinish(ctx, img, box, withStickerOutline) {
   sCtx.fillStyle = '#FFFFFF';
   sCtx.fillRect(0, 0, drawW, drawH);
 
-  // Canvas compuesto: 8 desplazamientos radiales blancos + imagen original encima
   const compCanvas = document.createElement('canvas');
   compCanvas.width = drawW + outlinePx * 2;
   compCanvas.height = drawH + outlinePx * 2;
@@ -838,7 +854,6 @@ function drawBalancedTitle(ctx, titleText, cfg, palette, fontPreset) {
   let lines = [titleText];
   let fontSize = singleSize;
 
-  // Si en 1 línea queda muy pequeño (< 68 px) y tiene varias palabras, balancea en 2 líneas
   if (singleSize < 68 && words.length >= 2) {
     const split = splitIntoTwoBalancedLines(words);
     const maxTwoLineSize = 72;
@@ -865,7 +880,6 @@ function drawBalancedTitle(ctx, titleText, cfg, palette, fontPreset) {
   lines.forEach((line, idx) => {
     const y = startY + idx * lineHeight;
 
-    // Sombra suave de despegue + contorno exterior blanco
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
     ctx.shadowBlur = 14;
@@ -906,7 +920,6 @@ function drawPriceBadge(ctx, priceText, cfg, palette, fontPreset) {
   ctx.translate(cfg.cx, cfg.cy);
   ctx.rotate((cfg.angleDeg * Math.PI) / 180);
 
-  // Sombra + pastilla principal en color acento
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.24)';
   ctx.shadowBlur = 22;
@@ -917,7 +930,6 @@ function drawPriceBadge(ctx, priceText, cfg, palette, fontPreset) {
   ctx.fill();
   ctx.restore();
 
-  // Borde interior sutil para acabado editorial
   ctx.strokeStyle = hexWithAlpha(badgeText, 0.26);
   ctx.lineWidth = 3;
   roundRect(ctx, -cfg.w / 2 + 10, -cfg.h / 2 + 10, cfg.w - 20, cfg.h - 20, cfg.radius - 8);
