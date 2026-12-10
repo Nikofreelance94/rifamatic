@@ -11,7 +11,12 @@ import {
   extractPaletteFromFrame
 } from './colorExtractor.js';
 import { initTicketsModule, loadTicketsForRaffle, getTicketsMap } from './tickets.js';
-import { renderPost, renderCanvaCalibrationPreview, downloadCanvasPNG } from './canvasEngine.js';
+import {
+  renderPost,
+  renderCanvaCalibrationPreview,
+  downloadCanvasPNG,
+  canvasToPngFile
+} from './canvasEngine.js';
 import {
   DEFAULT_TEMPLATE_ID,
   DEFAULT_GRID_RECT,
@@ -39,7 +44,6 @@ let activePostMode = 'sales';
 let activeDesignMode = 'ai-studio';
 let emojiPickerInitialized = false;
 
-// Medios temporales locales antes de subir a Supabase Storage
 let pendingLogoBlob = null;
 let pendingLogoPreviewUrl = null;
 let selectedRawLogoFile = null;
@@ -58,10 +62,13 @@ const btnBackDashboard = document.getElementById('btn-back-dashboard');
 const rafflesGrid = document.getElementById('raffles-grid');
 const rafflesEmpty = document.getElementById('raffles-empty');
 
-// Workspace header
+// Workspace header + barra de enlace público (Fase 14)
 const wsTitle = document.getElementById('workspace-raffle-title');
 const wsSubtitle = document.getElementById('workspace-raffle-subtitle');
 const btnDeleteRaffle = document.getElementById('btn-delete-raffle');
+const publicLinkUrlEl = document.getElementById('public-link-url');
+const btnCopyPublicLink = document.getElementById('btn-copy-public-link');
+const linkOpenPublicView = document.getElementById('link-open-public-view');
 
 // Formulario Datos del sorteo
 const raffleForm = document.getElementById('raffle-form');
@@ -139,6 +146,7 @@ const btnSaveRaffle = document.getElementById('btn-save-raffle');
 // Posts Canvas & Copy WhatsApp
 const postCanvas = document.getElementById('post-canvas');
 const btnDownloadPng = document.getElementById('btn-download-png');
+const btnSharePng = document.getElementById('btn-share-png');
 const btnRefreshCanvas = document.getElementById('btn-refresh-canvas');
 const btnGenerateCopy = document.getElementById('btn-generate-copy');
 const aiCopyOutput = document.getElementById('ai-copy-output');
@@ -156,6 +164,14 @@ export function initRafflesModule() {
   btnBackDashboard.addEventListener('click', showDashboard);
   btnDeleteRaffle.addEventListener('click', deleteActiveRaffle);
 
+  // Copiar enlace público de reserva (Fase 14)
+  btnCopyPublicLink?.addEventListener('click', async () => {
+    if (!activeRaffle) return;
+    const url = buildPublicReservationUrl(activeRaffle.id);
+    const ok = await copyTextSafe(url);
+    showToast(ok ? 'Enlace público de reserva copiado.' : 'No se pudo copiar el enlace.', ok ? 'success' : 'error');
+  });
+
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
@@ -172,7 +188,7 @@ export function initRafflesModule() {
     btn.addEventListener('click', () => setDesignModeUI(btn.dataset.designMode));
   });
 
-  // ==================== EMOJI LIBRE + CATÁLOGO COMPLETO ====================
+  // Emoji libre + catálogo completo
   inputCoverEmoji.addEventListener('input', (e) => {
     if (e.isComposing) return;
     const raw = inputCoverEmoji.value;
@@ -205,7 +221,7 @@ export function initRafflesModule() {
 
   btnExtractColors?.addEventListener('click', () => runCombinedColorExtraction(true));
 
-  // ==================== LOGO: DETECCIÓN PERIMETRAL + VARITA MÁGICA BFS ====================
+  // Logo: detección perimetral + varita mágica BFS
   inputLogoFile.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -272,7 +288,7 @@ export function initRafflesModule() {
     await runCombinedColorExtraction(false);
   });
 
-  // ==================== PREMIO: SUBIDA + IA + EXTRACCIÓN 3 COLORES ====================
+  // Premio: subida + IA + extracción 3 colores
   inputPrizeFile.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -305,7 +321,7 @@ export function initRafflesModule() {
     }
   });
 
-  // ==================== MODO CANVA: DETECCIÓN VISIÓN IA + 3 COLORES DEL MARCO ====================
+  // Modo Canva: detección Visión IA + 3 colores del marco
   inputCanvaBgFile?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -347,7 +363,6 @@ export function initRafflesModule() {
 
   btnGoPostsPreview?.addEventListener('click', () => switchTab('posts'));
 
-  // ==================== GUARDADO INMEDIATO Y PREDECIBLE ====================
   raffleForm.addEventListener('submit', saveActiveRaffle);
 
   document.querySelectorAll('.post-mode-btn').forEach((btn) => {
@@ -369,16 +384,97 @@ export function initRafflesModule() {
     showToast('Imagen PNG (1080×1920) descargada.');
   });
 
+  // Compartir directo sin pasar por galería — Web Share API (Fase 14)
+  btnSharePng?.addEventListener('click', sharePostDirectly);
+
   btnGenerateCopy.addEventListener('click', generateWhatsappCopy);
   btnCopyWhatsapp.addEventListener('click', async () => {
     if (!aiCopyOutput.value.trim()) return;
-    await navigator.clipboard.writeText(aiCopyOutput.value);
-    showToast('Mensaje copiado al portapapeles.');
+    const ok = await copyTextSafe(aiCopyOutput.value);
+    showToast(ok ? 'Mensaje copiado al portapapeles.' : 'No se pudo copiar.', ok ? 'success' : 'error');
   });
 }
 
 /* ============================================================================
- * CATÁLOGO COMPLETO DE EMOJIS (CARGA DIFERIDA + RESPALDO NATIVO)
+ * COMPARTIR DIRECTO (WEB SHARE API) Y ENLACE PÚBLICO (FASE 14)
+ * ========================================================================== */
+
+function buildPublicReservationUrl(raffleId) {
+  return `${window.location.origin}/reservar.html?id=${raffleId}`;
+}
+
+async function sharePostDirectly() {
+  const liveRaffle = getLiveRaffleForCanvas();
+  if (!liveRaffle) return;
+
+  btnSharePng.disabled = true;
+  btnSharePng.textContent = '📤 Preparando...';
+
+  try {
+    await redrawCurrentPost();
+    const slug = (liveRaffle.title || 'rifa').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const filename = `rifamatic-${slug}-${activePostMode}-9x16.png`;
+    const pngFile = await canvasToPngFile(postCanvas, filename);
+
+    const canNativeShare =
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [pngFile] });
+
+    if (canNativeShare) {
+      const publicUrl = buildPublicReservationUrl(liveRaffle.id);
+      const shareText = activePostMode === 'sales'
+        ? `🎟️ ${liveRaffle.title} — Aparta tu número aquí: ${publicUrl}`
+        : activePostMode === 'collection'
+          ? `⏰ ${liveRaffle.title} — Recordatorio: boleta sin pagar no participa.`
+          : `🏆 ¡Tenemos ganador en ${liveRaffle.title}!`;
+
+      await navigator.share({
+        files: [pngFile],
+        title: liveRaffle.title,
+        text: shareText
+      });
+    } else {
+      downloadCanvasPNG(postCanvas, filename);
+      showToast('Tu navegador no permite compartir directo; descargamos el PNG para que lo subas.', 'warn');
+    }
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      showToast(`No se pudo compartir: ${err.message}`, 'error');
+    }
+  } finally {
+    btnSharePng.disabled = false;
+    btnSharePng.textContent = '📤 Compartir directo';
+  }
+}
+
+async function copyTextSafe(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/* ============================================================================
+ * CATÁLOGO COMPLETO DE EMOJIS
  * ========================================================================== */
 
 async function openEmojiModal() {
@@ -518,7 +614,7 @@ async function extractCanvaFrameColors(source, excludeRect) {
     const palette = await extractPaletteFromFrame(source, excludeRect);
     applyThreeColorsToInputs(palette);
   } catch {
-    // Silencioso si falla lectura de marco
+    // Silencioso
   }
 }
 
@@ -534,7 +630,7 @@ function setCanvaStatus(msg) {
 }
 
 /* ============================================================================
- * GUARDADO RÁPIDO Y PREDECIBLE (SIN LLAMADAS BLOQUEANTES A IA)
+ * GUARDADO RÁPIDO Y PREDECIBLE
  * ========================================================================== */
 
 async function saveActiveRaffle(e) {
@@ -594,7 +690,6 @@ async function saveActiveRaffle(e) {
       prize_name: prizeDesc,
       ticket_price: Number(inputTicketPrice.value) || 0,
       total_numbers: TOTAL_TICKETS,
-      // Mediodía UTC evita desfases de día en zonas horarias de LATAM
       draw_date: `${dateValue}T12:00:00.000Z`,
       lottery_info: inputLotteryInfo.value.trim(),
       payment_info: phoneDigits,
@@ -1013,6 +1108,11 @@ function hydrateFormFromRaffle(r) {
   wsTitle.textContent = r.title;
   wsSubtitle.textContent = `Sorteo: ${formatDrawDate(r.draw_date)} • Boleta: ${formatCurrency(r.ticket_price)} • Tablero 00–99`;
 
+  // Actualiza barra de enlace público de reserva (Fase 14)
+  const publicUrl = buildPublicReservationUrl(r.id);
+  if (publicLinkUrlEl) publicLinkUrlEl.value = publicUrl;
+  if (linkOpenPublicView) linkOpenPublicView.href = publicUrl;
+
   inputTitle.value = r.title || '';
   inputPrizeName.value = (r.prize_name || '').slice(0, 120);
   updatePrizeCharCounter();
@@ -1025,7 +1125,6 @@ function hydrateFormFromRaffle(r) {
   inputPaymentPhone.value = cleanPhone;
   updatePhoneHint();
 
-  // Extrae limpiamente YYYY-MM-DD para input type="date"
   inputDrawDate.value = r.draw_date ? String(r.draw_date).slice(0, 10) : '';
 
   const p = r.palette || {};
@@ -1086,6 +1185,8 @@ function buildCurrentPaletteFromForm(overrides = {}) {
     custom_bg_url: activeRaffle?.palette?.custom_bg_url || null,
     canva_transparent_free_cells: Boolean(inputCanvaTransparentFree?.checked),
     grid_rect: getGridRectFromSliders(),
+    // Preserva bandera de marca de agua sin exponerla en el formulario
+    hide_watermark: Boolean(activeRaffle?.palette?.hide_watermark),
     ...overrides
   };
 }
@@ -1173,6 +1274,7 @@ async function generateWhatsappCopy() {
     ? String(Number(liveRaffle.winner_number)).padStart(2, '0')
     : '--';
   const contactPhone = `${liveRaffle.palette?.phone_country || '+57'} ${liveRaffle.payment_info || ''}`.trim();
+  const publicUrl = buildPublicReservationUrl(liveRaffle.id);
 
   btnGenerateCopy.disabled = true;
   btnGenerateCopy.textContent = 'Redactando...';
@@ -1199,7 +1301,7 @@ async function generateWhatsappCopy() {
     showToast('Mensaje generado con Gemini.');
   } catch {
     if (activePostMode === 'sales') {
-      aiCopyOutput.value = `🎟️ ¡${liveRaffle.title}! Participa por: ${liveRaffle.prize_name}\n💰 Valor: ${formatCurrency(liveRaffle.ticket_price)} el número (00 al 99).\n📅 Juega el ${formatDrawDate(liveRaffle.draw_date)} (${liveRaffle.lottery_info || 'Lotería oficial'}).\n📲 Contacto/Pagos: ${contactPhone}\n🔥 ¡Quedan solo ${availableCount} números disponibles!`;
+      aiCopyOutput.value = `🎟️ ¡${liveRaffle.title}! Participa por: ${liveRaffle.prize_name}\n💰 Valor: ${formatCurrency(liveRaffle.ticket_price)} el número (00 al 99).\n📅 Juega el ${formatDrawDate(liveRaffle.draw_date)} (${liveRaffle.lottery_info || 'Lotería oficial'}).\n📲 Contacto/Pagos: ${contactPhone}\n🔗 Elige y aparta tus números aquí: ${publicUrl}\n🔥 ¡Quedan solo ${availableCount} disponibles!`;
     } else if (activePostMode === 'collection') {
       aiCopyOutput.value = `⚠️ ¡Aviso importante! Nuestra rifa "${liveRaffle.title}" juega el ${formatDrawDate(liveRaffle.draw_date)}.\nRecuerda: ¡Boleta sin pagar no participa!\n📲 Confirma tu pago al ${contactPhone}.`;
     } else {
