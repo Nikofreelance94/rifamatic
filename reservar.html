@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Consulta los números disponibles en tiempo real y aparta tus boletas por WhatsApp." />
+  <title>Reservar boletas — Rifamatic</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎟️</text></svg>" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="public-page">
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-inline">
+        <span aria-hidden="true">🎟️</span>
+        <strong>Rifamatic</strong>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button id="btn-public-refresh" type="button" class="btn btn-outline btn-sm hidden">🔄 Actualizar</button>
+    </div>
+  </header>
+
+  <main class="container public-main">
+    <!-- Estado cargando -->
+    <section id="public-loading" class="empty-state">
+      <p class="empty-emoji">⏳</p>
+      <h3>Cargando rifa...</h3>
+      <p class="muted">Consultando números disponibles en tiempo real.</p>
+    </section>
+
+    <!-- Estado no encontrada -->
+    <section id="public-not-found" class="empty-state hidden">
+      <p class="empty-emoji">🔍</p>
+      <h3>Rifa no encontrada</h3>
+      <p class="muted">El enlace puede estar incompleto o la rifa ya fue eliminada por el organizador.</p>
+    </section>
+
+    <!-- Contenido público de la rifa -->
+    <section id="public-content" class="stack-md hidden">
+      <article class="card public-hero">
+        <div class="public-hero-top">
+          <img id="pub-logo" class="public-logo hidden" alt="Logotipo del organizador" />
+          <div class="public-hero-info">
+            <h1 id="pub-title">Título de la rifa</h1>
+            <p id="pub-prize-name" class="muted"></p>
+          </div>
+          <img id="pub-prize-img" class="public-prize-img hidden" alt="Premio de la rifa" />
+        </div>
+
+        <div class="public-meta-grid">
+          <div class="public-meta-pill">
+            <span class="small muted">Valor boleta</span>
+            <strong id="pub-price">$0</strong>
+          </div>
+          <div class="public-meta-pill">
+            <span class="small muted">Fecha del sorteo</span>
+            <strong id="pub-date">—</strong>
+          </div>
+          <div class="public-meta-pill">
+            <span class="small muted">Lotería / Regla</span>
+            <strong id="pub-lottery">—</strong>
+          </div>
+          <div class="public-meta-pill public-meta-avail">
+            <span class="small muted">Disponibilidad</span>
+            <strong id="pub-available-count">100 disponibles de 100</strong>
+          </div>
+        </div>
+
+        <div id="pub-winner-banner" class="public-winner-banner hidden"></div>
+      </article>
+
+      <div class="card stack-sm">
+        <div class="row-between" style="flex-wrap: wrap;">
+          <div>
+            <h2 style="margin: 0; font-size: 1.15rem;">Elige tus números (00 al 99)</h2>
+            <p class="muted small" style="margin: 0.2rem 0 0;">Toca uno o varios números libres para apartarlos por WhatsApp.</p>
+          </div>
+          <div class="public-legend small">
+            <span class="legend-dot free"></span> Libre
+            <span class="legend-dot chosen"></span> Elegido
+            <span class="legend-dot taken"></span> Ocupado
+          </div>
+        </div>
+
+        <div id="public-tickets-grid" class="tickets-grid public-tickets-grid" aria-label="Tablero público de números 00 al 99"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Barra fija inferior de reserva por WhatsApp -->
+  <div id="public-reserve-bar" class="sticky-action-bar hidden" role="region" aria-label="Resumen de reserva">
+    <div class="sticky-action-inner">
+      <div class="sticky-action-info">
+        <strong id="pub-selected-list">#00</strong>
+        <span id="pub-selected-total" class="small muted">1 × $10.000 = $10.000</span>
+      </div>
+      <div class="sticky-action-btns">
+        <button id="btn-pub-clear" type="button" class="btn btn-ghost btn-sm">Limpiar</button>
+        <a id="btn-pub-whatsapp" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp">
+          💬 Apartar por WhatsApp
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    Desarrollado por
+    <a href="https://niko-freelance.vercel.app/" target="_blank" rel="noopener noreferrer">
+      <strong>Nikofreelance</strong>
+    </a>
+  </footer>
+
+  <script type="module" src="./js/publicRaffle.js"></script>
+</body>
+</html>
