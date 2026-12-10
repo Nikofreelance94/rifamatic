@@ -95,16 +95,29 @@
         <button id="btn-delete-raffle" type="button" class="btn btn-danger btn-sm">Eliminar rifa</button>
       </div>
 
+      <!-- Barra compacta: Enlace público de reserva (Fase 14) -->
+      <div class="public-link-bar card">
+        <div class="public-link-meta">
+          <strong class="small">🔗 Enlace público de reserva por WhatsApp</strong>
+          <input id="public-link-url" type="text" readonly aria-label="Enlace público de reserva" />
+        </div>
+        <div class="public-link-actions">
+          <button id="btn-copy-public-link" type="button" class="btn btn-outline btn-sm">📋 Copiar enlace</button>
+          <a id="link-open-public-view" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-accent btn-sm">
+            🌐 Ver vista pública
+          </a>
+        </div>
+      </div>
+
       <nav class="tabs" role="tablist" aria-label="Secciones de la rifa">
         <button type="button" class="tab-btn active" data-tab="design" role="tab" aria-selected="true">🎨 Diseño</button>
         <button type="button" class="tab-btn" data-tab="tickets" role="tab" aria-selected="false">🔢 Boletas</button>
         <button type="button" class="tab-btn" data-tab="posts" role="tab" aria-selected="false">🖼️ Posts PNG</button>
       </nav>
 
-      <!-- PESTAÑA 1: DISEÑO E IDENTIDAD (FASE 13) -->
+      <!-- PESTAÑA 1: DISEÑO E IDENTIDAD -->
       <div id="tab-design" class="tab-panel active">
         <form id="raffle-form" class="design-grid" novalidate>
-          <!-- COLUMNA 1: DATOS DEL SORTEO -->
           <div class="card stack-md">
             <div class="row-between">
               <h3>Datos del sorteo</h3>
@@ -174,7 +187,6 @@
             </div>
           </div>
 
-          <!-- COLUMNA 2: IDENTIDAD VISUAL Y PLANTILLA -->
           <div class="card stack-md">
             <h3>Identidad visual y plantilla</h3>
 
@@ -189,7 +201,6 @@
               </button>
             </div>
 
-            <!-- BLOQUE EXCLUSIVO: MODO DISEÑO EDITORIAL -->
             <div id="ai-studio-fields" class="stack-md">
               <div class="upload-box">
                 <div class="upload-meta">
@@ -255,7 +266,6 @@
               </div>
             </div>
 
-            <!-- BLOQUE EXCLUSIVO: MODO TRAE TU DISEÑO DE CANVA -->
             <div id="canva-custom-fields" class="canva-panel stack-md hidden">
               <div class="upload-box">
                 <div class="upload-meta">
@@ -319,7 +329,6 @@
               </details>
             </div>
 
-            <!-- CONTROLES COMPARTIDOS -->
             <div class="two-cols">
               <div class="field">
                 <label for="input-font-preset">Tipografía según el evento</label>
@@ -340,7 +349,6 @@
               </div>
             </div>
 
-            <!-- Selector de Emoji + Catálogo Completo bajo demanda -->
             <div class="field">
               <label for="input-cover-emoji">Emoji para cubrir números vendidos</label>
               <div class="emoji-row">
@@ -368,7 +376,6 @@
               </div>
             </div>
 
-            <!-- Paleta simplificada a 3 colores con contraste automático -->
             <div class="field">
               <div class="row-between palette-header-actions">
                 <label>Paleta de 3 colores (contraste automático)</label>
@@ -419,7 +426,15 @@
             <button type="button" class="filter-btn" data-filter="paid">Pagados</button>
           </div>
 
-          <input id="ticket-search" type="search" class="search-input" placeholder="Buscar por número o comprador..." />
+          <div class="toolbar-actions">
+            <button id="btn-multi-select" type="button" class="btn btn-outline btn-sm toggle-pill-btn">
+              ☑️ Selección múltiple
+            </button>
+            <button id="btn-copy-available" type="button" class="btn btn-outline btn-sm">
+              📋 Copiar disponibles
+            </button>
+            <input id="ticket-search" type="search" class="search-input" placeholder="Buscar número o comprador..." />
+          </div>
         </div>
 
         <div class="winner-bar card">
@@ -432,6 +447,26 @@
         </div>
 
         <div id="tickets-grid" class="tickets-grid" aria-label="Grilla interactiva de números"></div>
+
+        <!-- Barra flotante de acción masiva (Selección múltiple — Fase 14) -->
+        <div id="multi-select-bar" class="sticky-action-bar hidden" role="region" aria-label="Acciones en lote">
+          <div class="sticky-action-inner">
+            <div class="sticky-action-info">
+              <strong id="multi-select-summary">Toca los números en el tablero para seleccionarlos</strong>
+            </div>
+            <div class="sticky-action-btns">
+              <button id="btn-multi-assign" type="button" class="btn btn-primary btn-sm" disabled>
+                Asignar comprador
+              </button>
+              <button id="btn-multi-release" type="button" class="btn btn-danger btn-sm hidden" disabled>
+                Liberar seleccionadas
+              </button>
+              <button id="btn-multi-clear" type="button" class="btn btn-ghost btn-sm">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- PESTAÑA 3: GENERADOR DE POSTS CANVAS -->
@@ -455,6 +490,9 @@
             </div>
 
             <div class="stack-sm">
+              <button id="btn-share-png" type="button" class="btn btn-accent btn-full">
+                📤 Compartir directo
+              </button>
               <button id="btn-download-png" type="button" class="btn btn-primary btn-full">
                 ⬇️ Descargar PNG en alta resolución
               </button>
@@ -481,7 +519,15 @@
     </section>
   </div>
 
-  <!-- MODAL PARA EDITAR UNA BOLETA -->
+  <!-- FIRMA DEL DESARROLLADOR (Visible en login y app privada) -->
+  <footer class="site-footer">
+    Desarrollado por
+    <a href="https://niko-freelance.vercel.app/" target="_blank" rel="noopener noreferrer">
+      <strong>Nikofreelance</strong>
+    </a>
+  </footer>
+
+  <!-- MODAL PARA EDITAR UNA O VARIAS BOLETAS -->
   <div id="ticket-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-ticket-title">
     <div class="modal-card">
       <div class="row-between">
@@ -515,7 +561,7 @@
     </div>
   </div>
 
-  <!-- MODAL CATÁLOGO COMPLETO DE EMOJIS (CARGA DIFERIDA) -->
+  <!-- MODAL CATÁLOGO COMPLETO DE EMOJIS -->
   <div id="emoji-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="emoji-modal-title">
     <div class="modal-card emoji-modal-card stack-sm">
       <div class="row-between">
