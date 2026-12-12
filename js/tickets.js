@@ -30,7 +30,7 @@ const btnMultiAssign = document.getElementById('btn-multi-assign');
 const btnMultiRelease = document.getElementById('btn-multi-release');
 const btnMultiClear = document.getElementById('btn-multi-clear');
 
-// Modal de boleta + comprobante digital
+// Modal de boleta + comprobante
 const modal = document.getElementById('ticket-modal');
 const modalTitle = document.getElementById('modal-ticket-title');
 const modalForm = document.getElementById('ticket-modal-form');
@@ -89,14 +89,14 @@ export function initTicketsModule(onChange) {
   btnMultiRelease?.addEventListener('click', releaseSelectedTicketsBatch);
   btnCopyAvailable?.addEventListener('click', copyAvailableTickets);
 
-  // Pendientes por cobrar agrupados
+  // Modal Pendientes por cobrar agrupados
   btnOpenPendingBuyers?.addEventListener('click', openPendingBuyersModal);
   btnClosePendingModal?.addEventListener('click', () => pendingModal.classList.add('hidden'));
   pendingModal?.addEventListener('click', (e) => {
     if (e.target === pendingModal) pendingModal.classList.add('hidden');
   });
 
-  // Comprobante digital PNG
+  // Botón Comprobante digital PNG
   modalIsPaid.addEventListener('change', updateReceiptButtonVisibility);
   modalBuyerName.addEventListener('input', updateReceiptButtonVisibility);
   btnSendReceipt?.addEventListener('click', sendDigitalReceiptForCurrentModal);
@@ -138,7 +138,22 @@ export function initTicketsModule(onChange) {
       .select();
 
     if (error) {
-      showToast(`Error guardando boleta(s): ${error.message}`, 'error'); return; }  (data \vert{}\vert{} []).forEach((saved) => ticketsMap.set(saved.ticket_number, saved)); if (isBatch) exitMultiSelectMode(false); renderTicketsUI(); if (onTicketsChangedCallback) onTicketsChangedCallback(ticketsMap);  if (isPaid) { batchNumbersInModal = isBatch ? targetNums : null; updateReceiptButtonVisibility(); showToast('✅ Guardado como PAGADO. Pulsa "🎟️ Enviar comprobante" para enviarlo al cliente.'); } else { closeTicketModal(); showToast(isBatch ? `${rows.length} boletas apartadas para ${buyerName}.` : `Boleta #${String(targetNums[0]).padStart(2, '0')} actualizada.`);
+      showToast(`Error guardando boleta(s): ${error.message}`, 'error');
+      return;
+    }
+
+    (data || []).forEach((saved) => ticketsMap.set(saved.ticket_number, saved));
+    if (isBatch) exitMultiSelectMode(false);
+    renderTicketsUI();
+    if (onTicketsChangedCallback) onTicketsChangedCallback(ticketsMap);
+
+    if (isPaid) {
+      batchNumbersInModal = isBatch ? targetNums : null;
+      updateReceiptButtonVisibility();
+      showToast('✅ Guardado como PAGADO. Pulsa "🎟️ Enviar comprobante" para compartirlo.');
+    } else {
+      closeTicketModal();
+      showToast(isBatch ? `${rows.length} boletas apartadas para ${buyerName}.` : `Boleta #${String(targetNums[0]).padStart(2, '0')} actualizada.`);
     }
   });
 
@@ -150,7 +165,14 @@ export function initTicketsModule(onChange) {
 
     const { error } = await supabase.from('tickets').delete().eq('id', existing.id);
     if (error) {
-      showToast(`No se pudo liberar: ${error.message}`, 'error'); return; }  ticketsMap.delete(ticketNumber); closeTicketModal(); renderTicketsUI(); showToast(`Número #${String(ticketNumber).padStart(2, '0')} liberado.`);
+      showToast(`No se pudo liberar: ${error.message}`, 'error');
+      return;
+    }
+
+    ticketsMap.delete(ticketNumber);
+    closeTicketModal();
+    renderTicketsUI();
+    showToast(`Número #${String(ticketNumber).padStart(2, '0')} liberado.`);
     if (onTicketsChangedCallback) onTicketsChangedCallback(ticketsMap);
   });
 
@@ -218,7 +240,7 @@ export function getTicketsMap() {
 }
 
 /* ============================================================================
- * COBRO 1 A 1 AGRUPADO POR COMPRADOR
+ * COBRO 1 A 1 AGRUPADO POR COMPRADOR (FASE 15)
  * ========================================================================== */
 
 function openPendingBuyersModal() {
@@ -241,7 +263,16 @@ function openPendingBuyersModal() {
 
   pendingBuyersTotalEl.textContent = totalUnpaidTickets === 0
     ? '¡Excelente! No tienes pagos pendientes.'
-    : `${buyers.length} persona(s) ·${totalUnpaidTickets} boleta(s) · Por cobrar: ${formatCurrency(totalUnpaidTickets * price)}`;  pendingBuyersList.innerHTML = '';  if (buyers.length === 0) { pendingBuyersList.innerHTML = '<p class="muted small" style="text-align:center;padding:1.5rem 0;">Todas las boletas apartadas están pagadas 🎉</p>'; } else { buyers.forEach((buyer) => { const sorted = buyer.numbers.sort((a, b) => a - b); const formattedNums = sorted.map((n) => `#${String(n).padStart(2, '0')}`).join(', ');
+    : `${buyers.length} persona(s) · ${totalUnpaidTickets} boleta(s) · Por cobrar: ${formatCurrency(totalUnpaidTickets * price)}`;
+
+  pendingBuyersList.innerHTML = '';
+
+  if (buyers.length === 0) {
+    pendingBuyersList.innerHTML = '<p class="muted small" style="text-align:center;padding:1.5rem 0;">Todas las boletas apartadas están pagadas 🎉</p>';
+  } else {
+    buyers.forEach((buyer) => {
+      const sorted = buyer.numbers.sort((a, b) => a - b);
+      const formattedNums = sorted.map((n) => `#${String(n).padStart(2, '0')}`).join(', ');
       const totalDue = sorted.length * price;
 
       const row = document.createElement('div');
@@ -256,4 +287,305 @@ function openPendingBuyersModal() {
       `;
 
       row.querySelector('button').addEventListener('click', async () => {
-        const msg = `¡Hola ${buyer.name}! 😊 Te escribo con mucho cariño para recordarte tu participación en nuestra rifa "${currentRaffle.title}" (juega el ${formatDrawDate(currentRaffle.draw_date)}).\n\nTienes ${sorted.length === 1 ? 'apartado el número' : 'apartados los números'}: ${formatted
+        const msg = `¡Hola ${buyer.name}! 😊 Te escribo con mucho cariño para recordarte tu participación en nuestra rifa "${currentRaffle.title}" (juega el ${formatDrawDate(currentRaffle.draw_date)}).\n\nTienes ${sorted.length === 1 ? 'apartado el número' : 'apartados los números'}: ${formattedNums}.\n💰 Total pendiente: ${formatCurrency(totalDue)}.\n\nApenas realices tu pago me envías el comprobante para dejarte confirmado(a). ¡Mucha suerte! 🍀`;
+        const ok = await copyTextWithFallback(msg);
+        showToast(ok ? `Mensaje de cobro para ${buyer.name} copiado.` : 'No se pudo copiar el mensaje.', ok ? 'success' : 'error');
+      });
+
+      pendingBuyersList.appendChild(row);
+    });
+  }
+
+  pendingModal.classList.remove('hidden');
+}
+
+/* ============================================================================
+ * COMPROBANTE DIGITAL PNG (FASE 15)
+ * ========================================================================== */
+
+function updateReceiptButtonVisibility() {
+  if (!btnSendReceipt) return;
+  const hasName = modalBuyerName.value.trim().length > 0;
+  btnSendReceipt.classList.toggle('hidden', !(modalIsPaid.checked && hasName));
+}
+
+async function sendDigitalReceiptForCurrentModal() {
+  if (!currentRaffle) return;
+  const buyerName = modalBuyerName.value.trim();
+  if (!buyerName) return;
+
+  btnSendReceipt.disabled = true;
+  btnSendReceipt.textContent = '🎟️ Generando...';
+
+  try {
+    const normalized = buyerName.toLowerCase();
+    const numsSet = new Set();
+
+    ticketsMap.forEach((t) => {
+      if (t.is_paid && (t.buyer_name || '').trim().toLowerCase() === normalized) {
+        numsSet.add(t.ticket_number);
+      }
+    });
+
+    if (Array.isArray(batchNumbersInModal) && batchNumbersInModal.length > 0) {
+      batchNumbersInModal.forEach((n) => numsSet.add(n));
+    } else if (modalNumberInput.value !== '') {
+      numsSet.add(Number(modalNumberInput.value));
+    }
+
+    const paidNumbers = Array.from(numsSet).sort((a, b) => a - b);
+    const offscreen = document.createElement('canvas');
+    await renderReceiptCard(offscreen, currentRaffle, buyerName, paidNumbers);
+
+    const slug = buyerName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const filename = `comprobante-${slug}.png`;
+    const file = await canvasToPngFile(offscreen, filename);
+
+    const canShare =
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] });
+
+    if (canShare) {
+      const numsText = paidNumbers.map((n) => `#${String(n).padStart(2, '0')}`).join(', ');
+      await navigator.share({
+        files: [file],
+        title: `Comprobante — ${currentRaffle.title}`,
+        text: `🎟️ ¡Pago confirmado, ${buyerName}! Tus números en "${currentRaffle.title}": ${numsText}. ¡Mucha suerte!`
+      });
+    } else {
+      downloadCanvasPNG(offscreen, filename);
+      showToast('Comprobante PNG descargado listo para enviar por WhatsApp.');
+    }
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      showToast(`Error generando comprobante: ${err.message}`, 'error');
+    }
+  } finally {
+    btnSendReceipt.disabled = false;
+    btnSendReceipt.textContent = '🎟️ Enviar comprobante';
+  }
+}
+
+/* ============================================================================
+ * SELECCIÓN MÚLTIPLE, COPIADO Y GRILLA
+ * ========================================================================== */
+
+function exitMultiSelectMode(rerender = true) {
+  multiSelectActive = false;
+  selectedNumbers.clear();
+  updateMultiSelectUI();
+  if (rerender) renderTicketsGrid();
+}
+
+function toggleTicketSelection(num) {
+  if (selectedNumbers.has(num)) selectedNumbers.delete(num);
+  else selectedNumbers.add(num);
+  updateMultiSelectUI();
+  renderTicketsGrid();
+}
+
+function updateMultiSelectUI() {
+  btnMultiSelect?.classList.toggle('active', multiSelectActive);
+  multiSelectBar?.classList.toggle('hidden', !multiSelectActive);
+  document.getElementById('tab-tickets')?.classList.toggle('has-multi-bar', multiSelectActive);
+
+  if (!multiSelectActive) return;
+
+  const count = selectedNumbers.size;
+  const total = count * Number(currentRaffle?.ticket_price || 0);
+
+  if (multiSelectSummary) {
+    multiSelectSummary.textContent = count === 0
+      ? 'Toca los números en el tablero para seleccionarlos'
+      : `${count} boleta${count === 1 ? '' : 's'} seleccionada${count === 1 ? '' : 's'} · Total: ${formatCurrency(total)}`;
+  }
+
+  if (btnMultiAssign) btnMultiAssign.disabled = count === 0;
+  const occupiedSelected = Array.from(selectedNumbers).filter((n) => ticketsMap.has(n));
+  if (btnMultiRelease) {
+    btnMultiRelease.classList.toggle('hidden', occupiedSelected.length === 0);
+    btnMultiRelease.disabled = occupiedSelected.length === 0;
+  }
+}
+
+function openBatchTicketModal() {
+  if (selectedNumbers.size === 0) return;
+  const sorted = Array.from(selectedNumbers).sort((a, b) => a - b);
+  batchNumbersInModal = sorted;
+
+  const previewList = sorted.slice(0, 6).map((n) => `#${String(n).padStart(2, '0')}`).join(', ');
+  const suffix = sorted.length > 6 ? ` +${sorted.length - 6}` : '';
+
+  modalTitle.textContent = `Asignar ${sorted.length} boleta${sorted.length === 1 ? '' : 's'} (${previewList}${suffix})`;
+  modalNumberInput.value = '';
+  modalBuyerName.value = '';
+  modalBuyerContact.value = '';
+  modalIsPaid.checked = false;
+
+  btnRelease.classList.add('hidden');
+  updateReceiptButtonVisibility();
+  modal.classList.remove('hidden');
+  modalBuyerName.focus();
+}
+
+async function releaseSelectedTicketsBatch() {
+  if (!currentRaffle) return;
+  const occupiedNums = Array.from(selectedNumbers).filter((n) => ticketsMap.has(n)).sort((a, b) => a - b);
+  if (occupiedNums.length === 0) return;
+
+  const listStr = occupiedNums.map((n) => `#${String(n).padStart(2, '0')}`).join(', ');
+  if (!window.confirm(`¿Liberar ${occupiedNums.length} boleta(s) ocupada(s): ${listStr}?`)) return;
+
+  const { error } = await supabase
+    .from('tickets')
+    .delete()
+    .eq('raffle_id', currentRaffle.id)
+    .in('ticket_number', occupiedNums);
+
+  if (error) {
+    showToast(`No se pudieron liberar: ${error.message}`, 'error');
+    return;
+  }
+
+  occupiedNums.forEach((n) => ticketsMap.delete(n));
+  exitMultiSelectMode(false);
+  renderTicketsUI();
+  showToast(`${occupiedNums.length} boleta(s) liberada(s).`);
+  if (onTicketsChangedCallback) onTicketsChangedCallback(ticketsMap);
+}
+
+async function copyAvailableTickets() {
+  const available = [];
+  for (let i = 0; i < TOTAL_TICKETS; i++) {
+    if (!ticketsMap.has(i)) available.push(String(i).padStart(2, '0'));
+  }
+  if (available.length === 0) {
+    showToast('¡Todos los números están agotados!', 'warn');
+    return;
+  }
+  const text = `Disponibles (${available.length}): ${available.join(', ')}`;
+  const copied = await copyTextWithFallback(text);
+  showToast(copied ? `Lista de ${available.length} números disponibles copiada.` : 'No se pudo copiar.', copied ? 'success' : 'error');
+}
+
+async function copyTextWithFallback(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* fallback */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function renderTicketsUI() {
+  updateMetrics();
+  updateWinnerPreview();
+  renderTicketsGrid();
+}
+
+function updateMetrics() {
+  if (!currentRaffle) return;
+  let paid = 0;
+  let pending = 0;
+
+  ticketsMap.forEach((t) => {
+    if (t.is_paid) paid++;
+    else pending++;
+  });
+
+  const available = Math.max(0, TOTAL_TICKETS - paid - pending);
+  const revenue = paid * Number(currentRaffle.ticket_price || 0);
+
+  statAvailable.textContent = available;
+  statPending.textContent = pending;
+  statPaid.textContent = paid;
+  statRevenue.textContent = formatCurrency(revenue);
+}
+
+function updateWinnerPreview() {
+  if (!currentRaffle || currentRaffle.winner_number === null || currentRaffle.winner_number === undefined) {
+    winnerPreviewName.textContent = 'Sin ganador asignado';
+    return;
+  }
+  const num = Number(currentRaffle.winner_number);
+  const ticket = ticketsMap.get(num);
+  const numStr = String(num).padStart(2, '0');
+  winnerPreviewName.textContent = !ticket
+    ? `Número #${numStr} no fue vendido (disponible).`
+    : `#${numStr} — ${ticket.buyer_name} (${ticket.is_paid ? 'PAGADO ✅' : 'PENDIENTE DE PAGO ⚠️'})`;
+}
+
+function renderTicketsGrid() {
+  if (!currentRaffle) return;
+  ticketsGrid.innerHTML = '';
+
+  for (let num = 0; num < TOTAL_TICKETS; num++) {
+    const ticket = ticketsMap.get(num);
+    const numStr = String(num).padStart(2, '0');
+    const status = !ticket ? 'available' : ticket.is_paid ? 'paid' : 'pending';
+
+    if (activeFilter !== 'all' && activeFilter !== status) continue;
+    if (searchTerm) {
+      const matchNum = numStr.includes(searchTerm);
+      const matchName = ticket?.buyer_name?.toLowerCase().includes(searchTerm);
+      if (!matchNum && !matchName) continue;
+    }
+
+    const isSelected = multiSelectActive && selectedNumbers.has(num);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `ticket-cell ${status}${isSelected ? ' selected' : ''}`;
+    btn.innerHTML = `
+      ${isSelected ? '<span class="t-check" aria-hidden="true">✓</span>' : ''}
+      <span class="t-num">${numStr}</span>
+      <span class="t-buyer">${ticket ? (ticket.is_paid ? '✅ ' : '⏳ ') + escapeHtml(ticket.buyer_name) : 'Libre'}</span>
+    `;
+    btn.addEventListener('click', () => {
+      if (multiSelectActive) toggleTicketSelection(num);
+      else openSingleTicketModal(num);
+    });
+    ticketsGrid.appendChild(btn);
+  }
+}
+
+function openSingleTicketModal(num) {
+  batchNumbersInModal = null;
+  const ticket = ticketsMap.get(num);
+  modalTitle.textContent = `Boleta #${String(num).padStart(2, '0')}`;
+  modalNumberInput.value = num;
+  modalBuyerName.value = ticket?.buyer_name || '';
+  modalBuyerContact.value = ticket?.buyer_contact || '';
+  modalIsPaid.checked = Boolean(ticket?.is_paid);
+
+  btnRelease.classList.toggle('hidden', !ticket);
+  updateReceiptButtonVisibility();
+  modal.classList.remove('hidden');
+  modalBuyerName.focus();
+}
+
+function closeTicketModal() {
+  batchNumbersInModal = null;
+  modal.classList.add('hidden');
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
+}
