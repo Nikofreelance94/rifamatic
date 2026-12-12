@@ -74,7 +74,11 @@
         </div>
         <button id="btn-new-raffle" type="button" class="btn btn-primary">+ Nueva Rifa</button>
       </div>
-
+<div class="filter-group" style="margin-bottom: 1rem;" role="group" aria-label="Filtrar rifas">
+        <button type="button" class="filter-btn dash-filter-btn active" data-dash-filter="all">Todas</button>
+        <button type="button" class="filter-btn dash-filter-btn" data-dash-filter="active">🟢 Activas</button>
+        <button type="button" class="filter-btn dash-filter-btn" data-dash-filter="finished">🏁 Finalizadas</button>
+      </div>
       <div id="raffles-grid" class="raffles-grid"></div>
 
       <div id="raffles-empty" class="empty-state hidden">
@@ -87,12 +91,20 @@
 
     <!-- VISTA 3: ESPACIO DE TRABAJO -->
     <section id="workspace-view" class="container hidden">
-      <div class="workspace-header">
+     <div class="workspace-header">
         <div>
           <h2 id="workspace-raffle-title">Rifa sin título</h2>
           <p id="workspace-raffle-subtitle" class="muted"></p>
         </div>
-        <button id="btn-delete-raffle" type="button" class="btn btn-danger btn-sm">Eliminar rifa</button>
+        <div class="workspace-header-actions">
+          <button id="btn-open-collaborators" type="button" class="btn btn-outline btn-sm">👥 Colaboradores</button>
+          <button id="btn-duplicate-raffle" type="button" class="btn btn-outline btn-sm">📑 Duplicar rifa</button>
+          <button id="btn-delete-raffle" type="button" class="btn btn-danger btn-sm">Eliminar rifa</button>
+        </div>
+      </div>
+
+      <div id="collaborator-role-banner" class="collab-banner hidden">
+        👥 Estás en modo <strong>Colaborador</strong>: puedes apartar boletas, enviar comprobantes y descargar posts. Solo el dueño puede modificar el diseño o los datos de la rifa.
       </div>
 
       <!-- Barra compacta: Enlace público de reserva (Fase 14) -->
@@ -343,7 +355,8 @@
               <div class="field">
                 <label for="input-mark-mode">Estilo de tachado en post</label>
                 <select id="input-mark-mode">
-                  <option value="emoji" selected>Emoji centrado</option>
+                  <option value="emoji" selected>Emoji uniforme (Twemoji)</option>
+                  <option value="logo-stamp">Sello con mi logotipo PNG</option>
                   <option value="tint-fill">Relleno de color semitransparente</option>
                 </select>
               </div>
@@ -433,6 +446,9 @@
             <button id="btn-copy-available" type="button" class="btn btn-outline btn-sm">
               📋 Copiar disponibles
             </button>
+            <button id="btn-open-pending-buyers" type="button" class="btn btn-primary btn-sm">
+              💸 Pendientes por cobrar
+            </button>
             <input id="ticket-search" type="search" class="search-input" placeholder="Buscar número o comprador..." />
           </div>
         </div>
@@ -486,6 +502,10 @@
               <button type="button" class="post-mode-btn" data-mode="winner">
                 <strong>🏆 Post de Ganador</strong>
                 <span class="small muted">Anuncio oficial con medalla bicolor y ganador</span>
+              </button>
+              <button type="button" class="post-mode-btn" data-mode="promo-qr">
+                <strong>📱 Post Promocional con QR (pantallas o impresos)</strong>
+                <span class="small muted">Código QR al tablero de reserva para pantallas o impresos</span>
               </button>
             </div>
 
@@ -556,6 +576,12 @@
         <div class="modal-actions">
           <button id="btn-release-ticket" type="button" class="btn btn-danger btn-sm hidden">Liberar número</button>
           <button type="submit" class="btn btn-primary">Guardar boleta</button>
+          <!-- Dentro de #ticket-modal .modal-actions -->
+        <div class="modal-actions">
+          <button id="btn-release-ticket" type="button" class="btn btn-danger btn-sm hidden">Liberar número</button>
+          <button id="btn-send-receipt" type="button" class="btn btn-accent btn-sm hidden">🎟️ Enviar comprobante</button>
+          <button type="submit" class="btn btn-primary">Guardar boleta</button>
+        </div>
         </div>
       </form>
     </div>
@@ -574,6 +600,36 @@
     </div>
   </div>
 
+  <!-- MODAL PENDIENTES POR COBRAR (AGRUPADO POR COMPRADOR) -->
+  <div id="pending-buyers-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pending-modal-title">
+    <div class="modal-card stack-md">
+      <div class="row-between">
+        <h3 id="pending-modal-title" style="margin:0;">💸 Pendientes por cobrar</h3>
+        <button id="btn-close-pending-modal" type="button" class="btn btn-ghost btn-sm" aria-label="Cerrar">✕</button>
+      </div>
+      <p id="pending-buyers-total" class="small muted" style="margin:0;"></p>
+      <div id="pending-buyers-list" class="pending-buyers-list stack-sm"></div>
+    </div>
+  </div>
+
+  <!-- MODAL COLABORADORES POR CORREO -->
+  <div id="collaborators-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="collab-modal-title">
+    <div class="modal-card stack-md">
+      <div class="row-between">
+        <h3 id="collab-modal-title" style="margin:0;">👥 Colaboradores de la rifa</h3>
+        <button id="btn-close-collab-modal" type="button" class="btn btn-ghost btn-sm" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="small muted" style="margin:0;">Los colaboradores pueden apartar boletas, confirmar pagos y descargar posts, pero <strong>no pueden editar el diseño ni los datos de la rifa</strong>.</p>
+      <form id="collab-invite-form" class="stack-sm">
+        <div class="field">
+          <label for="input-collab-email">Correo electrónico del colaborador</label>
+          <input id="input-collab-email" type="email" placeholder="colaborador@correo.com" required />
+        </div>
+        <button id="btn-invite-collab-submit" type="submit" class="btn btn-primary btn-full btn-sm">Enviar invitación</button>
+      </form>
+      <div id="collaborators-list" class="stack-sm"></div>
+    </div>
+  </div>
   <script type="module" src="./js/auth.js"></script>
 </body>
 </html>
