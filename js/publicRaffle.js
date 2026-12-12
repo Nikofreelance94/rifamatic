@@ -49,7 +49,9 @@ function init() {
     renderBoard();
     updateReserveBar();
   });
-
+document.querySelectorAll('.btn-random-pick').forEach((btn) => {
+    btn.addEventListener('click', () => pickRandomNumbers(Number(btn.dataset.count) || 1));
+  });
   loadPublicRaffle(false);
 }
 
@@ -229,4 +231,30 @@ function updateReserveBar() {
     btnPubWhatsapp.href = '#';
     btnPubWhatsapp.classList.add('disabled');
   }
+}
+function pickRandomNumbers(quantity) {
+  const freeNumbers = [];
+  for (let i = 0; i < TOTAL_TICKETS; i++) {
+    if (!occupiedSet.has(i)) freeNumbers.push(i);
+  }
+
+  if (freeNumbers.length === 0) {
+    showToast('Ya no quedan números libres en esta rifa.', 'warn');
+    return;
+  }
+
+  // Mezcla Fisher-Yates para selección verdaderamente aleatoria
+  for (let i = freeNumbers.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [freeNumbers[i], freeNumbers[j]] = [freeNumbers[j], freeNumbers[i]];
+  }
+
+  selectedSet.clear();
+  const chosen = freeNumbers.slice(0, Math.min(quantity, freeNumbers.length));
+  chosen.forEach((n) => selectedSet.add(n));
+
+  renderBoard();
+  updateReserveBar();
+  const labels = chosen.sort((a, b) => a - b).map((n) => `#${String(n).padStart(2, '0')}`).join(', ');
+  showToast(`🎲 Elegimos al azar para ti: ${labels}`);
 }
