@@ -1,6 +1,10 @@
 import { supabase, formatCurrency, formatDrawDate, showToast } from './supabaseClient.js';
 import { getBestTextOnBg } from './colorExtractor.js';
 import { resolveRaffleDesign } from './templates.js';
+import { supabase, formatCurrency, formatDrawDate, showToast } from './supabaseClient.js';
+import { getBestTextOnBg } from './colorExtractor.js';
+import { resolveRaffleDesign } from './templates.js';
+import { mountLottie } from './branding.js';
 
 const TOTAL_TICKETS = 100;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
