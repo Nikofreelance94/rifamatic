@@ -18,10 +18,9 @@ export function loadImageCORS(url) {
       resolve(img);
     };
     img.onerror = () => resolve(null);
-    const isExternalCdn = url.includes('cdn.jsdelivr.net');
+   const isLocalOrCdn = url.startsWith('blob:') || url.startsWith('./') || url.startsWith('/') || url.includes('cdn.jsdelivr.net');
     const sep = url.includes('?') ? '&' : '?';
-    img.src = (url.startsWith('blob:') || isExternalCdn) ? url : `${url}${sep}cors=1`;
-  });
+    img.src = isLocalOrCdn ? url : `${url}${sep}cors=1`;
 }
 
 function emojiToTwemojiUrl(emoji) {
@@ -56,30 +55,40 @@ export async function renderPost(mode, canvas, raffle, ticketsMap, options = {})
     : null;
   const needsQr = mode === 'promo-qr';
 
+  // Elige logo claro u oscuro según el color real del borde inferior
+  const bottomHex = palette.secondary || palette.bg || '#E2C530';
+  const useLightWatermark =
+    palette.design_mode === 'canva-custom' || getBestTextOnBg(bottomHex) === '#FFFFFF';
+  const watermarkUrl = useLightWatermark
+    ? './assets/logo-mono-light.svg'
+    : './assets/logo-mono-dark.svg';
+
   // MODO CANVA
   if (palette.design_mode === 'canva-custom') {
-    const [, canvaBgImg, logoImg, twemojiImg, qrFactory] = await Promise.all([
+    const [, canvaBgImg, logoImg, twemojiImg, qrFactory, watermarkImg] = await Promise.all([
       loadFontPreset(fontPreset.id),
       loadImageCORS(palette.custom_bg_url),
       loadImageCORS(raffle.logo_url),
       loadImageCORS(twemojiUrl),
-      needsQr ? getQrGenerator() : Promise.resolve(null)
+      needsQr ? getQrGenerator() : Promise.resolve(null),
+      !palette.hide_watermark ? loadImageCORS(watermarkUrl) : Promise.resolve(null)
     ]);
     const assets = { canvaBgImg, logoImg, twemojiImg, qrFactory };
     renderCanvaCustomPost(ctx, mode, template, raffle, palette, fontPreset, ticketsMap, assets, options);
     if (!palette.hide_watermark) {
-      drawViralWatermarkLeft(ctx, template, palette, fontPreset, true);
+      drawViralWatermarkLeft(ctx, template, palette, fontPreset, true, watermarkImg);
     }
     return;
   }
 
   // MODO DISEÑO EDITORIAL AUTOMÁTICO
-  const [, prizeImg, logoImg, twemojiImg, qrFactory] = await Promise.all([
+  const [, prizeImg, logoImg, twemojiImg, qrFactory, watermarkImg] = await Promise.all([
     loadFontPreset(fontPreset.id),
     loadImageCORS(raffle.prize_image_url),
     loadImageCORS(raffle.logo_url),
     loadImageCORS(twemojiUrl),
-    needsQr ? getQrGenerator() : Promise.resolve(null)
+    needsQr ? getQrGenerator() : Promise.resolve(null),
+    !palette.hide_watermark ? loadImageCORS(watermarkUrl) : Promise.resolve(null)
   ]);
 
   const assets = { prizeImg, logoImg, twemojiImg, qrFactory };
@@ -93,7 +102,7 @@ export async function renderPost(mode, canvas, raffle, ticketsMap, options = {})
   }
 
   if (!palette.hide_watermark) {
-    drawViralWatermarkLeft(ctx, template, palette, fontPreset, false);
+    drawViralWatermarkLeft(ctx, template, palette, fontPreset, false, watermarkImg);
   }
 }
 
@@ -122,12 +131,49 @@ export async function renderReceiptCard(canvas, raffle, buyerName, paidNumbers =
   bgGrad.addColorStop(1, palette.secondary || darkenHex(palette.bg, 22));
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
+  
 
   const cx = 64;
   const cy = 64;
   const cw = W - 128;
   const ch = H - 156;
   drawSolidCard(ctx, cx, cy, cw, ch, 32, '#FFFFFF');
+
+  const receiptBottomHex = palette.secondary || palette.bg || '#E2C530';
+  const receiptWatermarkUrl = getBestTextOnBg(receiptBottomHex) === '#FFFFFF'
+    ? './assets/logo-mono-light.svg'
+    : './assets/logo-mono-dark.svg';
+
+  const [, logoImg, watermarkImg] = await Promise.all([
+    loadFontPreset(fontPreset.id),
+    loadImageCORS(raffle.logo_url),
+    !palette.hide_watermark ? loadImageCORS(receiptWatermarkUrl) : Promise.resolve(null)
+  ]);
+
+  if (!palette.hide_watermark) {
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.globalAlpha = 0.78;
+    ctx.fillStyle = getBestTextOnBg(receiptBottomHex);
+
+    if (watermarkImg) {
+      const prefix = 'Creado con';
+      ctx.font = `600 18px ${fontPreset.bodyFamily}`;
+      const prefixW = ctx.measureText(prefix).width;
+      const natW = watermarkImg.naturalWidth || watermarkImg.width || 120;
+      const natH = watermarkImg.naturalHeight || watermarkImg.height || 30;
+      const logoH = 24;
+      const logoW = Math.round((natW / natH) * logoH);
+
+      ctx.fillText(prefix, 64, H - 44);
+      ctx.drawImage(watermarkImg, 64 + prefixW + 10, H - 44 - logoH / 2, logoW, logoH);
+    } else {
+      ctx.font = `600 22px ${fontPreset.bodyFamily}`;
+      ctx.fillText('Creado con Rifamatic', 64, H - 44);
+    }
+    ctx.restore();
+  }
 
   // Cabecera primaria
   ctx.save();
@@ -342,32 +388,63 @@ export function canvasToPngFile(canvas, filename) {
 /* ============================================================================
  * MARCA DE CREACIÓN PEGADA A LA IZQUIERDA (FASE 15)
  * ========================================================================== */
-function drawViralWatermarkLeft(ctx, _template, palette, fontPreset, isCanvaMode) {
+function drawViralWatermarkLeft(ctx, _template, palette, fontPreset, isCanvaMode, watermarkImg = null) {
   const x = 40;
   const cy = 1886;
-  const label = 'Creado con Rifamatic';
 
   ctx.save();
-  ctx.font = `600 22px ${fontPreset?.bodyFamily || 'system-ui, sans-serif'}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
 
+  // Respaldo automático a texto si el SVG no cargó
+  if (!watermarkImg) {
+    const fallbackLabel = 'Creado con Rifamatic';
+    ctx.font = `600 22px ${fontPreset?.bodyFamily || 'system-ui, sans-serif'}`;
+    if (isCanvaMode) {
+      const pillW = Math.round(ctx.measureText(fallbackLabel).width + 30);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
+      roundRect(ctx, x - 12, cy - 17, pillW, 34, 17);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.fillText(fallbackLabel, x + 3, cy + 1);
+    } else {
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = getBestTextOnBg(palette.secondary || palette.bg || '#E2C530');
+      ctx.fillText(fallbackLabel, x, cy);
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Cálculo proporcional del logotipo a 24 px de alto
+  const prefix = 'Creado con';
+  ctx.font = `600 18px ${fontPreset?.bodyFamily || 'system-ui, sans-serif'}`;
+  const prefixW = ctx.measureText(prefix).width;
+  const gap = 10;
+
+  const natW = watermarkImg.naturalWidth || watermarkImg.width || 120;
+  const natH = watermarkImg.naturalHeight || watermarkImg.height || 30;
+  const logoH = 24;
+  const logoW = Math.round((natW / natH) * logoH);
+
   if (isCanvaMode) {
-    const textW = ctx.measureText(label).width;
-    const pillW = Math.round(textW + 30);
-    const pillH = 34;
+    const padX = 16;
+    const pillH = 38;
+    const pillW = Math.round(padX * 2 + prefixW + gap + logoW);
+    const pillX = x - 12;
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
-    roundRect(ctx, x - 12, cy - pillH / 2, pillW, pillH, pillH / 2);
+    roundRect(ctx, pillX, cy - pillH / 2, pillW, pillH, pillH / 2);
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.fillText(label, x + 3, cy + 1);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
+    ctx.fillText(prefix, pillX + padX, cy + 1);
+    ctx.drawImage(watermarkImg, pillX + padX + prefixW + gap, cy - logoH / 2, logoW, logoH);
   } else {
-    const bottomHex = palette.secondary || palette.bg || '#E2C530';
-    ctx.globalAlpha = 0.72;
-    ctx.fillStyle = getBestTextOnBg(bottomHex);
-    ctx.fillText(label, x, cy);
+    ctx.globalAlpha = 0.78;
+    ctx.fillStyle = getBestTextOnBg(palette.secondary || palette.bg || '#E2C530');
+    ctx.fillText(prefix, x, cy + 1);
+    ctx.drawImage(watermarkImg, x + prefixW + gap, cy - logoH / 2, logoW, logoH);
   }
 
   ctx.restore();
