@@ -18,9 +18,10 @@ export function loadImageCORS(url) {
       resolve(img);
     };
     img.onerror = () => resolve(null);
-   const isLocalOrCdn = url.startsWith('blob:') || url.startsWith('./') || url.startsWith('/') || url.includes('cdn.jsdelivr.net');
+    const isLocalOrCdn = url.startsWith('blob:') || url.startsWith('./') || url.startsWith('/') || url.includes('cdn.jsdelivr.net');
     const sep = url.includes('?') ? '&' : '?';
     img.src = isLocalOrCdn ? url : `${url}${sep}cors=1`;
+  });
 }
 
 function emojiToTwemojiUrl(emoji) {
@@ -107,13 +108,20 @@ export async function renderPost(mode, canvas, raffle, ticketsMap, options = {})
 }
 
 /**
- * COMPROBANTE DIGITAL DE BOLETA (1080x1080 px) — Fase 15
+ * COMPROBANTE DIGITAL DE BOLETA (1080x1080 px)
  */
 export async function renderReceiptCard(canvas, raffle, buyerName, paidNumbers = []) {
   const { palette, fontPreset } = resolveRaffleDesign(raffle);
-  const [, logoImg] = await Promise.all([
+
+  const receiptBottomHex = palette.secondary || palette.bg || '#E2C530';
+  const receiptWatermarkUrl = getBestTextOnBg(receiptBottomHex) === '#FFFFFF'
+    ? './assets/logo-mono-light.svg'
+    : './assets/logo-mono-dark.svg';
+
+  const [, logoImg, watermarkImg] = await Promise.all([
     loadFontPreset(fontPreset.id),
-    loadImageCORS(raffle.logo_url)
+    loadImageCORS(raffle.logo_url),
+    !palette.hide_watermark ? loadImageCORS(receiptWatermarkUrl) : Promise.resolve(null)
   ]);
 
   const ctx = canvas.getContext('2d');
@@ -131,49 +139,12 @@ export async function renderReceiptCard(canvas, raffle, buyerName, paidNumbers =
   bgGrad.addColorStop(1, palette.secondary || darkenHex(palette.bg, 22));
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
-  
 
   const cx = 64;
   const cy = 64;
   const cw = W - 128;
   const ch = H - 156;
   drawSolidCard(ctx, cx, cy, cw, ch, 32, '#FFFFFF');
-
-  const receiptBottomHex = palette.secondary || palette.bg || '#E2C530';
-  const receiptWatermarkUrl = getBestTextOnBg(receiptBottomHex) === '#FFFFFF'
-    ? './assets/logo-mono-light.svg'
-    : './assets/logo-mono-dark.svg';
-
-  const [, logoImg, watermarkImg] = await Promise.all([
-    loadFontPreset(fontPreset.id),
-    loadImageCORS(raffle.logo_url),
-    !palette.hide_watermark ? loadImageCORS(receiptWatermarkUrl) : Promise.resolve(null)
-  ]);
-
-  if (!palette.hide_watermark) {
-    ctx.save();
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.globalAlpha = 0.78;
-    ctx.fillStyle = getBestTextOnBg(receiptBottomHex);
-
-    if (watermarkImg) {
-      const prefix = 'Creado con';
-      ctx.font = `600 18px ${fontPreset.bodyFamily}`;
-      const prefixW = ctx.measureText(prefix).width;
-      const natW = watermarkImg.naturalWidth || watermarkImg.width || 120;
-      const natH = watermarkImg.naturalHeight || watermarkImg.height || 30;
-      const logoH = 24;
-      const logoW = Math.round((natW / natH) * logoH);
-
-      ctx.fillText(prefix, 64, H - 44);
-      ctx.drawImage(watermarkImg, 64 + prefixW + 10, H - 44 - logoH / 2, logoW, logoH);
-    } else {
-      ctx.font = `600 22px ${fontPreset.bodyFamily}`;
-      ctx.fillText('Creado con Rifamatic', 64, H - 44);
-    }
-    ctx.restore();
-  }
 
   // Cabecera primaria
   ctx.save();
@@ -299,14 +270,29 @@ export async function renderReceiptCard(canvas, raffle, buyerName, paidNumbers =
 
   ctx.restore();
 
+  // Marca de agua única al pie izquierdo con logotipo SVG
   if (!palette.hide_watermark) {
     ctx.save();
-    ctx.font = `600 22px ${fontPreset.bodyFamily}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.globalAlpha = 0.72;
-    ctx.fillStyle = getBestTextOnBg(palette.secondary || palette.bg);
-    ctx.fillText('Creado con Rifamatic', 64, H - 44);
+    ctx.globalAlpha = 0.78;
+    ctx.fillStyle = getBestTextOnBg(receiptBottomHex);
+
+    if (watermarkImg) {
+      const prefix = 'Creado con';
+      ctx.font = `600 18px ${fontPreset.bodyFamily}`;
+      const prefixW = ctx.measureText(prefix).width;
+      const natW = watermarkImg.naturalWidth || watermarkImg.width || 120;
+      const natH = watermarkImg.naturalHeight || watermarkImg.height || 30;
+      const logoH = 24;
+      const logoW = Math.round((natW / natH) * logoH);
+
+      ctx.fillText(prefix, 64, H - 44);
+      ctx.drawImage(watermarkImg, 64 + prefixW + 10, H - 44 - logoH / 2, logoW, logoH);
+    } else {
+      ctx.font = `600 22px ${fontPreset.bodyFamily}`;
+      ctx.fillText('Creado con Rifamatic', 64, H - 44);
+    }
     ctx.restore();
   }
 }
@@ -386,7 +372,7 @@ export function canvasToPngFile(canvas, filename) {
 }
 
 /* ============================================================================
- * MARCA DE CREACIÓN PEGADA A LA IZQUIERDA (FASE 15)
+ * MARCA DE CREACIÓN PEGADA A LA IZQUIERDA
  * ========================================================================== */
 function drawViralWatermarkLeft(ctx, _template, palette, fontPreset, isCanvaMode, watermarkImg = null) {
   const x = 40;
@@ -777,7 +763,7 @@ function renderSalesGrid00to99(ctx, bounds, raffle, palette, fontPreset, tickets
 }
 
 /**
- * 4.ª VARIANTE: POST PROMOCIONAL CON CÓDIGO QR (FASE 15)
+ * 4.ª VARIANTE: POST PROMOCIONAL CON CÓDIGO QR
  */
 function renderPromoQrCore(ctx, safe, raffle, palette, fontPreset, qrFactory, qrUrl) {
   const inkColor = getReadableColorOnWhite(palette.primary);
