@@ -35,6 +35,14 @@ let raffleId = null;
 let publicRaffle = null;
 let occupiedSet = new Set();
 const selectedSet = new Set();
+let publicLoaderAnim = null;
+
+function stopPublicLoader() {
+  if (publicLoaderAnim && typeof publicLoaderAnim.destroy === 'function') {
+    publicLoaderAnim.destroy();
+    publicLoaderAnim = null;
+  }
+}
 
 init();
 
@@ -47,6 +55,30 @@ function init() {
     return;
   }
 
+  mountLottie('public-loader-lottie', './assets/isologo-loader.json', {
+    loop: true,
+    fallbackImgId: 'public-loader-fallback'
+  }).then((anim) => {
+    // Si la rifa ya terminó de cargar antes de que llegara Lottie, destrúyela de inmediato
+    if (loadingEl.classList.contains('hidden')) {
+      anim?.destroy?.();
+    } else {
+      publicLoaderAnim = anim;
+    }
+  });
+
+  btnRefresh.addEventListener('click', () => loadPublicRaffle(true));
+  btnPubClear.addEventListener('click', () => {
+    selectedSet.clear();
+    renderBoard();
+    updateReserveBar();
+  });
+  document.querySelectorAll('.btn-random-pick').forEach((btn) => {
+    btn.addEventListener('click', () => pickRandomNumbers(Number(btn.dataset.count) || 1));
+  });
+
+  loadPublicRaffle(false);
+}
   btnRefresh.addEventListener('click', () => loadPublicRaffle(true));
   btnPubClear.addEventListener('click', () => {
     selectedSet.clear();
@@ -93,6 +125,7 @@ async function loadPublicRaffle(isManualRefresh) {
     updateReserveBar();
 
     loadingEl.classList.add('hidden');
+    stopPublicLoader();
     notFoundEl.classList.add('hidden');
     contentEl.classList.remove('hidden');
     btnRefresh.classList.remove('hidden');
@@ -119,6 +152,7 @@ async function loadPublicRaffle(isManualRefresh) {
 
 function showNotFound() {
   loadingEl.classList.add('hidden');
+  stopPublicLoader();
   contentEl.classList.add('hidden');
   reserveBar.classList.add('hidden');
   notFoundEl.classList.remove('hidden');
