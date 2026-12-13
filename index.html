@@ -13,15 +13,19 @@
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <div id="app-loader" class="app-loader hidden" aria-live="polite" aria-label="Cargando Rifamatic">
+    <div id="global-loader-lottie" class="loader-lottie"></div>
+    <img id="global-loader-fallback" src="./assets/isotipo.svg" alt="Cargando Rifamatic" class="loader-fallback hidden" />
+  </div>
+          
   <!-- VISTA 1: AUTENTICACIÓN -->
   <main id="auth-view" class="auth-shell">
     <section class="auth-card">
-      <div class="brand-mark">
-        <span class="brand-icon" aria-hidden="true">🎟️</span>
-        <div>
-          <h1>Rifamatic</h1>
-          <p class="muted">Tu estudio de rifas virtuales</p>
-        </div>
+      
+      <div class="brand-mark-vertical">
+        <div id="auth-isologo-intro" class="auth-lottie-box" aria-label="Rifamatic"></div>
+        <img id="auth-logo-fallback" src="./assets/logo-vertical.svg" alt="Rifamatic" class="auth-logo-fallback" />
+        <p class="muted small">Tu taller digital de rifas virtuales</p>
       </div>
 
       <h2 id="auth-mode-title">Iniciar sesión</h2>
@@ -54,9 +58,9 @@
     <header class="topbar">
       <div class="topbar-left">
         <button id="btn-back-dashboard" type="button" class="btn btn-ghost hidden">← Mis Rifas</button>
-        <div class="brand-inline">
-          <span aria-hidden="true">🎟️</span>
-          <strong>Rifamatic</strong>
+      <div class="brand-inline">
+          <img src="./assets/logo-horizontal.svg" alt="Rifamatic" class="topbar-logo-full" />
+          <img src="./assets/isotipo.svg" alt="Rifamatic" class="topbar-logo-iso" />
         </div>
       </div>
       <div class="topbar-right">
@@ -82,9 +86,7 @@
       <div id="raffles-grid" class="raffles-grid"></div>
 
       <div id="raffles-empty" class="empty-state hidden">
-        <p class="empty-emoji">✨</p>
-        <h3>Aún no has creado ninguna rifa</h3>
-        <p class="muted">Crea tu primera rifa para personalizar la plantilla y comenzar a vender números.</p>
+        <img src="./assets/empty-raffles.svg" alt="Sin rifas todavía" class="empty-illustration" width="260" height="178" />
         <button id="btn-empty-new-raffle" type="button" class="btn btn-primary">Crear mi primera rifa</button>
       </div>
     </section>
