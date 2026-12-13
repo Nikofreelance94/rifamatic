@@ -1,4 +1,7 @@
 let lottieLibPromise = null;
+let introAnim = null;
+let loaderAnim = null;
+let introMountPromise = null;
 
 function loadLottieLight() {
   if (window.lottie) return Promise.resolve(window.lottie);
@@ -19,7 +22,11 @@ function loadLottieLight() {
 const prefersReducedMotion = () =>
   window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export async function mountLottie(containerId, jsonPath, { loop = false, fallbackImgId = null } = {}) {
+export async function mountLottie(
+  containerId,
+  jsonPath,
+  { loop = false, autoplay = true, fallbackImgId = null } = {}
+) {
   const container = document.getElementById(containerId);
   const fallback = fallbackImgId ? document.getElementById(fallbackImgId) : null;
   if (!container) return null;
@@ -43,7 +50,7 @@ export async function mountLottie(containerId, jsonPath, { loop = false, fallbac
       container,
       renderer: 'svg',
       loop,
-      autoplay: true,
+      autoplay,
       path: jsonPath
     });
 
@@ -63,19 +70,48 @@ export async function mountLottie(containerId, jsonPath, { loop = false, fallbac
 }
 
 export function initAppBranding() {
-  mountLottie('auth-isologo-intro', './assets/isologo-intro.json', {
+  // Precarga el intro pausado en el cuadro 0 para que no avance detrás del loader
+  introMountPromise = mountLottie('auth-isologo-intro', './assets/isologo-intro.json', {
     loop: false,
+    autoplay: false,
     fallbackImgId: 'auth-logo-fallback'
+  }).then((anim) => {
+    introAnim = anim;
+    return anim;
   });
 
   mountLottie('global-loader-lottie', './assets/isologo-loader.json', {
     loop: true,
+    autoplay: true,
     fallbackImgId: 'global-loader-fallback'
+  }).then((anim) => {
+    loaderAnim = anim;
   });
+}
+
+export async function playAuthIntro() {
+  const anim = introAnim || (introMountPromise ? await introMountPromise : null);
+  if (!anim) return;
+
+  const triggerPlay = () => {
+    anim.removeEventListener('DOMLoaded', triggerPlay);
+    requestAnimationFrame(() => anim.goToAndPlay(0, true));
+  };
+
+  if (anim.isLoaded) {
+    requestAnimationFrame(() => anim.goToAndPlay(0, true));
+  } else {
+    anim.addEventListener('DOMLoaded', triggerPlay);
+  }
 }
 
 export function setGlobalLoader(visible) {
   const overlay = document.getElementById('app-loader');
   if (!overlay) return;
   overlay.classList.toggle('hidden', !visible);
+
+  if (loaderAnim) {
+    if (visible) loaderAnim.play();
+    else loaderAnim.pause();
+  }
 }
