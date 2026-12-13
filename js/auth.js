@@ -1,5 +1,6 @@
 import { supabase, showToast } from './supabaseClient.js';
 import { initRafflesModule, loadUserRaffles, resetRafflesState } from './raffles.js';
+import { initAppBranding, setGlobalLoader } from './branding.js';
 
 const authView = document.getElementById('auth-view');
 const appView = document.getElementById('app-view');
@@ -15,6 +16,9 @@ const logoutBtn = document.getElementById('btn-logout');
 
 let isRegisterMode = false;
 let appInitialized = false;
+
+initAppBranding();
+setGlobalLoader(true);
 
 toggleBtn.addEventListener('click', () => {
   isRegisterMode = !isRegisterMode;
@@ -89,4 +93,24 @@ supabase.auth.getSession().then(({ data: { session } }) => handleSession(session
 
 supabase.auth.onAuthStateChange((_event, session) => {
   handleSession(session);
+  
 });
+async function bootstrapAuth() {
+  initAppBranding();
+  setGlobalLoader(true);
+
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) {
+      await handleSignedIn(session.user); // tu función actual que muestra #app-view y carga las rifas
+    } else {
+      handleSignedOut(); // tu función actual que muestra #auth-view
+    }
+  } catch (err) {
+    console.error('Error verificando sesión:', err);
+    handleSignedOut();
+  } finally {
+    // Garantiza que la pantalla de carga SIEMPRE desaparezca, haya sesión o no
+    setGlobalLoader(false);
+  }
+}
