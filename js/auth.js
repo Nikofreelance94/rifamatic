@@ -17,9 +17,6 @@ const logoutBtn = document.getElementById('btn-logout');
 let isRegisterMode = false;
 let appInitialized = false;
 
-initAppBranding();
-setGlobalLoader(true);
-
 toggleBtn.addEventListener('click', () => {
   isRegisterMode = !isRegisterMode;
   modeTitle.textContent = isRegisterMode ? 'Crear cuenta de organizador' : 'Iniciar sesión';
@@ -88,29 +85,26 @@ async function handleSession(session) {
   }
 }
 
-// Persistencia de sesión al recargar
-supabase.auth.getSession().then(({ data: { session } }) => handleSession(session));
-
-supabase.auth.onAuthStateChange((_event, session) => {
-  handleSession(session);
-  
-});
 async function bootstrapAuth() {
   initAppBranding();
   setGlobalLoader(true);
 
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.user) {
-      await handleSignedIn(session.user); // tu función actual que muestra #app-view y carga las rifas
-    } else {
-      handleSignedOut(); // tu función actual que muestra #auth-view
-    }
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    await handleSession(session);
   } catch (err) {
     console.error('Error verificando sesión:', err);
-    handleSignedOut();
+    await handleSession(null);
   } finally {
-    // Garantiza que la pantalla de carga SIEMPRE desaparezca, haya sesión o no
     setGlobalLoader(false);
   }
 }
+
+supabase.auth.onAuthStateChange((event, session) => {
+  // Evita duplicar la carga inicial que ya realiza bootstrapAuth()
+  if (event === 'INITIAL_SESSION') return;
+  handleSession(session).finally(() => setGlobalLoader(false));
+});
+
+bootstrapAuth();
