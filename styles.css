@@ -1,20 +1,105 @@
 :root {
-  --bg: #0f172a;
-  --surface: #1e293b;
-  --surface-2: #273449;
+  --bg: #0F172A;
+  --surface: #1E293B;
+  --surface-2: #263449;
   --border: #334155;
-  --primary: #f59e0b;
-  --primary-hover: #d97706;
-  --accent: #10b981;
-  --danger: #ef4444;
-  --text: #f8fafc;
-  --muted: #94a3b8;
-  --radius: 14px;
-  --shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  --primary: #FFB703;
+  --primary-hover: #F5A600;
+  --accent: #10B981;
+  --text: #F8FAFC;
+  --muted: #94A3B8;
+  --font-display: 'Sono', ui-monospace, monospace;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
-*, *::before, *::after {
-  box-sizing: border-box;
+body {
+  font-family: var(--font-body);
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(rgba(248, 250, 252, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(248, 250, 252, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+h1, h2, h3,
+.metric-value,
+.ticket-cell .t-num,
+.pill-badge {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* Header responsive */
+.topbar-logo-full {
+  height: 30px;
+  width: auto;
+  display: block;
+}
+
+.topbar-logo-iso {
+  height: 30px;
+  width: 30px;
+  display: none;
+}
+
+@media (max-width: 440px) {
+  .topbar-logo-full { display: none; }
+  .topbar-logo-iso { display: block; }
+}
+
+/* Login con Lottie intro */
+.brand-mark-vertical {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+}
+
+.auth-lottie-box {
+  width: 210px;
+  height: 140px;
+}
+
+.auth-logo-fallback {
+  max-width: 190px;
+  height: auto;
+}
+
+/* Loader overlay */
+.app-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+}
+
+.loader-lottie {
+  width: 112px;
+  height: 112px;
+}
+
+.loader-fallback {
+  width: 72px;
+  height: 72px;
+  animation: pulseLogo 1.4s ease-in-out infinite;
+}
+
+@keyframes pulseLogo {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+/* Ilustraciones de estados vacíos */
+.empty-illustration {
+  width: min(260px, 75%);
+  height: auto;
+  margin: 0 auto 0.75rem;
+  display: block;
 }
 
 body {
