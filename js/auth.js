@@ -1,6 +1,6 @@
 import { supabase, showToast } from './supabaseClient.js';
 import { initRafflesModule, loadUserRaffles, resetRafflesState } from './raffles.js';
-import { initAppBranding, setGlobalLoader } from './branding.js';
+import { initAppBranding, setGlobalLoader, playAuthIntro } from './branding.js';
 
 const authView = document.getElementById('auth-view');
 const appView = document.getElementById('app-view');
@@ -89,22 +89,32 @@ async function bootstrapAuth() {
   initAppBranding();
   setGlobalLoader(true);
 
+  let hasSession = false;
+
   try {
     const { data: { session }, error } = await supabase.auth.getSession();
     if (error) throw error;
+    hasSession = Boolean(session?.user);
     await handleSession(session);
   } catch (err) {
     console.error('Error verificando sesión:', err);
     await handleSession(null);
   } finally {
     setGlobalLoader(false);
+    if (!hasSession) {
+      playAuthIntro();
+    }
   }
 }
 
 supabase.auth.onAuthStateChange((event, session) => {
-  // Evita duplicar la carga inicial que ya realiza bootstrapAuth()
   if (event === 'INITIAL_SESSION') return;
-  handleSession(session).finally(() => setGlobalLoader(false));
+  handleSession(session).finally(() => {
+    setGlobalLoader(false);
+    if (!session?.user) {
+      playAuthIntro();
+    }
+  });
 });
 
 bootstrapAuth();
