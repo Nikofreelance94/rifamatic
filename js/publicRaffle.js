@@ -5,7 +5,6 @@ import { supabase, formatCurrency, formatDrawDate, showToast } from './supabaseC
 import { getBestTextOnBg } from './colorExtractor.js';
 import { resolveRaffleDesign } from './templates.js';
 import { mountLottie } from './branding.js';
-
 const TOTAL_TICKETS = 100;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -55,44 +54,41 @@ function init() {
     return;
   }
 
-  mountLottie('public-loader-lottie', './assets/isologo-loader.json', {
-    loop: true,
-    fallbackImgId: 'public-loader-fallback'
-  }).then((anim) => {
-    // Si la rifa ya terminó de cargar antes de que llegara Lottie, destrúyela de inmediato
-    if (loadingEl.classList.contains('hidden')) {
-      anim?.destroy?.();
-    } else {
-      publicLoaderAnim = anim;
-    }
-  });
+  // Carga el loader Lottie solo si existe el contenedor en reservar.html (sin bloquear si falta branding.js)
+  if (document.getElementById('public-loader-lottie')) {
+    import('./branding.js')
+      .then(({ mountLottie }) =>
+        mountLottie('public-loader-lottie', './assets/isologo-loader.json', {
+          loop: true,
+          fallbackImgId: 'public-loader-fallback'
+        })
+      )
+      .then((anim) => {
+        if (loadingEl?.classList.contains('hidden')) {
+          anim?.destroy?.();
+        } else {
+          publicLoaderAnim = anim;
+        }
+      })
+      .catch(() => {});
+  }
 
-  btnRefresh.addEventListener('click', () => loadPublicRaffle(true));
-  btnPubClear.addEventListener('click', () => {
+  btnRefresh?.addEventListener('click', () => loadPublicRaffle(true));
+  btnPubClear?.addEventListener('click', () => {
     selectedSet.clear();
     renderBoard();
     updateReserveBar();
   });
+
   document.querySelectorAll('.btn-random-pick').forEach((btn) => {
     btn.addEventListener('click', () => pickRandomNumbers(Number(btn.dataset.count) || 1));
   });
 
   loadPublicRaffle(false);
 }
-  btnRefresh.addEventListener('click', () => loadPublicRaffle(true));
-  btnPubClear.addEventListener('click', () => {
-    selectedSet.clear();
-    renderBoard();
-    updateReserveBar();
-  });
-document.querySelectorAll('.btn-random-pick').forEach((btn) => {
-    btn.addEventListener('click', () => pickRandomNumbers(Number(btn.dataset.count) || 1));
-  });
-  loadPublicRaffle(false);
-}
 
 async function loadPublicRaffle(isManualRefresh) {
-  if (isManualRefresh) {
+  if (isManualRefresh && btnRefresh) {
     btnRefresh.disabled = true;
     btnRefresh.textContent = '⏳ Actualizando...';
   }
@@ -110,7 +106,6 @@ async function loadPublicRaffle(isManualRefresh) {
     publicRaffle = data;
     occupiedSet = new Set(Array.isArray(data.occupied_numbers) ? data.occupied_numbers.map(Number) : []);
 
-    // Descarta números seleccionados que se hayan ocupado desde la última carga
     let removedConflicts = 0;
     Array.from(selectedSet).forEach((num) => {
       if (occupiedSet.has(num)) {
@@ -124,11 +119,11 @@ async function loadPublicRaffle(isManualRefresh) {
     renderBoard();
     updateReserveBar();
 
-    loadingEl.classList.add('hidden');
+    loadingEl?.classList.add('hidden');
     stopPublicLoader();
-    notFoundEl.classList.add('hidden');
-    contentEl.classList.remove('hidden');
-    btnRefresh.classList.remove('hidden');
+    notFoundEl?.classList.add('hidden');
+    contentEl?.classList.remove('hidden');
+    btnRefresh?.classList.remove('hidden');
 
     if (isManualRefresh) {
       showToast(
@@ -139,23 +134,26 @@ async function loadPublicRaffle(isManualRefresh) {
       );
     }
   } catch (err) {
+    console.error('Error cargando rifa pública:', err);
     if (!publicRaffle) {
       showNotFound();
     } else {
       showToast(`No se pudo actualizar: ${err.message}`, 'error');
     }
   } finally {
-    btnRefresh.disabled = false;
-    btnRefresh.textContent = '🔄 Actualizar';
+    if (btnRefresh) {
+      btnRefresh.disabled = false;
+      btnRefresh.textContent = '🔄 Actualizar';
+    }
   }
 }
 
 function showNotFound() {
-  loadingEl.classList.add('hidden');
+  loadingEl?.classList.add('hidden');
   stopPublicLoader();
-  contentEl.classList.add('hidden');
-  reserveBar.classList.add('hidden');
-  notFoundEl.classList.remove('hidden');
+  contentEl?.classList.add('hidden');
+  reserveBar?.classList.add('hidden');
+  notFoundEl?.classList.remove('hidden');
 }
 
 function applyBrandTheme(raffle) {
@@ -169,38 +167,45 @@ function applyBrandTheme(raffle) {
 
 function renderHeader(r) {
   document.title = `${r.title} — Reservar en Rifamatic`;
-  pubTitle.textContent = r.title || 'Rifa Virtual';
-  pubPrizeName.textContent = r.prize_name || '';
-  pubPrice.textContent = formatCurrency(r.ticket_price);
-  pubDate.textContent = formatDrawDate(r.draw_date);
-  pubLottery.textContent = r.lottery_info || 'Lotería oficial';
+  if (pubTitle) pubTitle.textContent = r.title || 'Rifa Virtual';
+  if (pubPrizeName) pubPrizeName.textContent = r.prize_name || '';
+  if (pubPrice) pubPrice.textContent = formatCurrency(r.ticket_price);
+  if (pubDate) pubDate.textContent = formatDrawDate(r.draw_date);
+  if (pubLottery) pubLottery.textContent = r.lottery_info || 'Lotería oficial';
 
   const available = Math.max(0, TOTAL_TICKETS - occupiedSet.size);
-  pubAvailableCount.textContent = `${available} disponibles de ${TOTAL_TICKETS}`;
+  if (pubAvailableCount) pubAvailableCount.textContent = `${available} disponibles de ${TOTAL_TICKETS}`;
 
-  if (r.logo_url) {
-    pubLogo.src = r.logo_url;
-    pubLogo.classList.remove('hidden');
-  } else {
-    pubLogo.classList.add('hidden');
+  if (pubLogo) {
+    if (r.logo_url) {
+      pubLogo.src = r.logo_url;
+      pubLogo.classList.remove('hidden');
+    } else {
+      pubLogo.classList.add('hidden');
+    }
   }
 
-  if (r.prize_image_url) {
-    pubPrizeImg.src = r.prize_image_url;
-    pubPrizeImg.classList.remove('hidden');
-  } else {
-    pubPrizeImg.classList.add('hidden');
+  if (pubPrizeImg) {
+    if (r.prize_image_url) {
+      pubPrizeImg.src = r.prize_image_url;
+      pubPrizeImg.classList.remove('hidden');
+    } else {
+      pubPrizeImg.classList.add('hidden');
+    }
   }
 
-  if (r.winner_number !== null && r.winner_number !== undefined) {
-    pubWinnerBanner.textContent = `🏆 Sorteo finalizado · Número ganador oficial: #${String(r.winner_number).padStart(2, '0')}`;
-    pubWinnerBanner.classList.remove('hidden');
-  } else {
-    pubWinnerBanner.classList.add('hidden');
+  if (pubWinnerBanner) {
+    if (r.winner_number !== null && r.winner_number !== undefined) {
+      pubWinnerBanner.textContent = `🏆 Sorteo finalizado · Número ganador oficial: #${String(r.winner_number).padStart(2, '0')}`;
+      pubWinnerBanner.classList.remove('hidden');
+    } else {
+      pubWinnerBanner.classList.add('hidden');
+    }
   }
 }
 
 function renderBoard() {
+  if (!pubGrid) return;
   pubGrid.innerHTML = '';
   const emoji = publicRaffle?.cover_emoji || '🎟️';
 
@@ -241,7 +246,7 @@ function renderBoard() {
 
 function updateReserveBar() {
   const count = selectedSet.size;
-  reserveBar.classList.toggle('hidden', count === 0);
+  reserveBar?.classList.toggle('hidden', count === 0);
   document.body.classList.toggle('has-sticky-bar', count > 0);
 
   if (count === 0 || !publicRaffle) return;
@@ -251,25 +256,31 @@ function updateReserveBar() {
   const price = Number(publicRaffle.ticket_price || 0);
   const total = count * price;
 
-  pubSelectedList.textContent = formattedNums.length <= 6
-    ? formattedNums.join(', ')
-    : `${formattedNums.slice(0, 6).join(', ')} (+${formattedNums.length - 6} más)`;
+  if (pubSelectedList) {
+    pubSelectedList.textContent = formattedNums.length <= 6
+      ? formattedNums.join(', ')
+      : `${formattedNums.slice(0, 6).join(', ')} (+${formattedNums.length - 6} más)`;
+  }
 
-  pubSelectedTotal.textContent = `${count} × ${formatCurrency(price)} = ${formatCurrency(total)}`;
+  if (pubSelectedTotal) {
+    pubSelectedTotal.textContent = `${count} × ${formatCurrency(price)} = ${formatCurrency(total)}`;
+  }
 
   const countryDigits = String(publicRaffle.palette?.phone_country || '+57').replace(/\D/g, '') || '57';
   const phoneDigits = String(publicRaffle.payment_info || '').replace(/\D/g, '').slice(0, 10);
-
   const msg = `¡Hola! Quiero apartar ${count === 1 ? 'este número' : 'estos números'} de la rifa "${publicRaffle.title}": ${formattedNums.join(', ')} (Total: ${formatCurrency(total)}). ¿Me confirmas disponibilidad y datos de pago?`;
 
-  if (phoneDigits.length === 10) {
-    btnPubWhatsapp.href = `https://wa.me/${countryDigits}${phoneDigits}?text=${encodeURIComponent(msg)}`;
-    btnPubWhatsapp.classList.remove('disabled');
-  } else {
-    btnPubWhatsapp.href = '#';
-    btnPubWhatsapp.classList.add('disabled');
+  if (btnPubWhatsapp) {
+    if (phoneDigits.length === 10) {
+      btnPubWhatsapp.href = `https://wa.me/${countryDigits}${phoneDigits}?text=${encodeURIComponent(msg)}`;
+      btnPubWhatsapp.classList.remove('disabled');
+    } else {
+      btnPubWhatsapp.href = '#';
+      btnPubWhatsapp.classList.add('disabled');
+    }
   }
 }
+
 function pickRandomNumbers(quantity) {
   const freeNumbers = [];
   for (let i = 0; i < TOTAL_TICKETS; i++) {
@@ -281,7 +292,6 @@ function pickRandomNumbers(quantity) {
     return;
   }
 
-  // Mezcla Fisher-Yates para selección verdaderamente aleatoria
   for (let i = freeNumbers.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [freeNumbers[i], freeNumbers[j]] = [freeNumbers[j], freeNumbers[i]];
