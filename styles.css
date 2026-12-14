@@ -1,4 +1,13 @@
 :root {
+  --bg: #0F172A;
+  --surface: #1E293B;
+  --surface-2: #263449;
+  --border: #334155;
+  --primary: #FFB703;
+  --primary-hover: #F5A600;
+  --accent: #10B981;
+  --text: #F8FAFC;
+  --muted: #94A3B8;
   --font-display: 'Sono', ui-monospace, monospace;
   --font-body: 'Nirmala', 'Nirmala UI', system-ui, -apple-system, sans-serif;
   --weight-rotulo: 500;    /* Sono Medium */
