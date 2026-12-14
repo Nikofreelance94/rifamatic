@@ -54,13 +54,17 @@ export async function mountLottie(
       path: jsonPath
     });
 
+    anim.addEventListener('DOMLoaded', () => {
+      fallback?.classList.add('hidden');
+      container.classList.remove('hidden');
+      if (autoplay) anim.goToAndPlay(0, true);
+    });
+
     anim.addEventListener('data_failed', () => {
       container.classList.add('hidden');
       fallback?.classList.remove('hidden');
     });
 
-    fallback?.classList.add('hidden');
-    container.classList.remove('hidden');
     return anim;
   } catch {
     container.classList.add('hidden');
@@ -70,22 +74,23 @@ export async function mountLottie(
 }
 
 export function initAppBranding() {
-  // Precarga el intro pausado en el cuadro 0 para que no avance detrás del loader
-  introMountPromise = mountLottie('auth-isologo-intro', './assets/isologo-intro.json', {
+  // Arranca de inmediato el isotipo animado en la pantalla de entrada
+  mountLottie('global-loader-lottie', '/assets/isologo-loader.json', {
+    loop: true,
+    autoplay: true,
+    fallbackImgId: 'global-loader-fallback'
+  }).then((anim) => {
+    loaderAnim = anim;
+  });
+
+  // Precarga la intro del login pausada para dispararla al entrar sin sesión
+  introMountPromise = mountLottie('auth-isologo-intro', '/assets/isologo-intro.json', {
     loop: false,
     autoplay: false,
     fallbackImgId: 'auth-logo-fallback'
   }).then((anim) => {
     introAnim = anim;
     return anim;
-  });
-
-  mountLottie('global-loader-lottie', './assets/isologo-loader.json', {
-    loop: true,
-    autoplay: true,
-    fallbackImgId: 'global-loader-fallback'
-  }).then((anim) => {
-    loaderAnim = anim;
   });
 }
 
