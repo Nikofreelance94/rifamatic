@@ -1362,6 +1362,18 @@ body.has-sticky-bar .public-main {
   gap: 0.4rem;
   flex-wrap: wrap;
 }
+
+.brand-home-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+  transition: opacity 0.15s ease;
+}
+
+.brand-home-link:hover {
+  opacity: 0.86;
+}
 /* Responsive Desktop */
 @media (min-width: 768px) {
   .user-badge { display: inline; }
