@@ -90,15 +90,16 @@ async function bootstrapAuth() {
   setGlobalLoader(true);
 
   let hasSession = false;
+  const minSplash = new Promise((resolve) => setTimeout(resolve, 1400));
 
   try {
     const { data: { session }, error } = await supabase.auth.getSession();
     if (error) throw error;
     hasSession = Boolean(session?.user);
-    await handleSession(session);
+    await Promise.all([handleSession(session), minSplash]);
   } catch (err) {
     console.error('Error verificando sesión:', err);
-    await handleSession(null);
+    await Promise.all([handleSession(null), minSplash]);
   } finally {
     setGlobalLoader(false);
     if (!hasSession) {
