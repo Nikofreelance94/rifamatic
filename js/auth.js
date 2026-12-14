@@ -1,6 +1,6 @@
 import { supabase, showToast } from './supabaseClient.js';
 import { initRafflesModule, loadUserRaffles, resetRafflesState } from './raffles.js';
-import { initAppBranding, setGlobalLoader, playAuthIntro } from './branding.js';
+import * as branding from './branding.js';
 
 const authView = document.getElementById('auth-view');
 const appView = document.getElementById('app-view');
@@ -16,27 +16,31 @@ const logoutBtn = document.getElementById('btn-logout');
 
 let isRegisterMode = false;
 let appInitialized = false;
+let isBootstrapping = true;
+let activeUserId = null;
 
-toggleBtn.addEventListener('click', () => {
+toggleBtn?.addEventListener('click', () => {
   isRegisterMode = !isRegisterMode;
-  modeTitle.textContent = isRegisterMode ? 'Crear cuenta de organizador' : 'Iniciar sesión';
-  submitBtn.textContent = isRegisterMode ? 'Registrarme gratis' : 'Entrar al panel';
-  toggleText.textContent = isRegisterMode ? '¿Ya tienes cuenta?' : '¿Aún no tienes cuenta?';
+  if (modeTitle) modeTitle.textContent = isRegisterMode ? 'Crear cuenta de organizador' : 'Iniciar sesión';
+  if (submitBtn) submitBtn.textContent = isRegisterMode ? 'Registrarme gratis' : 'Entrar al panel';
+  if (toggleText) toggleText.textContent = isRegisterMode ? '¿Ya tienes cuenta?' : '¿Aún no tienes cuenta?';
   toggleBtn.textContent = isRegisterMode ? 'Inicia sesión' : 'Crear cuenta gratis';
 });
 
-authForm.addEventListener('submit', async (e) => {
+authForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = emailInput.value.trim();
-  const password = passwordInput.value;
+  const email = (emailInput?.value || '').trim();
+  const password = passwordInput?.value || '';
 
   if (!email || password.length < 6) {
     showToast('Ingresa un correo válido y contraseña de al menos 6 caracteres.', 'warn');
     return;
   }
 
-  submitBtn.disabled = true;
-  submitBtn.textContent = isRegisterMode ? 'Creando cuenta...' : 'Verificando...';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = isRegisterMode ? 'Creando cuenta...' : 'Verificando...';
+  }
 
   try {
     if (isRegisterMode) {
@@ -56,38 +60,47 @@ authForm.addEventListener('submit', async (e) => {
   } catch (err) {
     showToast(err.message || 'Error de autenticación.', 'error');
   } finally {
-    submitBtn.disabled = false;
-    submitBtn.textContent = isRegisterMode ? 'Registrarme gratis' : 'Entrar al panel';
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = isRegisterMode ? 'Registrarme gratis' : 'Entrar al panel';
+    }
   }
 });
 
-logoutBtn.addEventListener('click', async () => {
+logoutBtn?.addEventListener('click', async () => {
   await supabase.auth.signOut();
+  activeUserId = null;
   resetRafflesState();
   showToast('Sesión cerrada.');
 });
 
 async function handleSession(session) {
   if (session?.user) {
-    authView.classList.add('hidden');
-    appView.classList.remove('hidden');
-    userEmailBadge.textContent = session.user.email;
+    authView?.classList.add('hidden');
+    appView?.classList.remove('hidden');
+    if (userEmailBadge) userEmailBadge.textContent = session.user.email || '';
 
     if (!appInitialized) {
       initRafflesModule();
       appInitialized = true;
     }
-    await loadUserRaffles(session.user);
+
+    // Evita recargar el dashboard si ya estamos en la sesión de este mismo usuario
+    if (activeUserId !== session.user.id) {
+      activeUserId = session.user.id;
+      await loadUserRaffles(session.user);
+    }
   } else {
-    appView.classList.add('hidden');
-    authView.classList.remove('hidden');
-    userEmailBadge.textContent = '';
+    activeUserId = null;
+    appView?.classList.add('hidden');
+    authView?.classList.remove('hidden');
+    if (userEmailBadge) userEmailBadge.textContent = '';
   }
 }
 
 async function bootstrapAuth() {
-  initAppBranding();
-  setGlobalLoader(true);
+  branding.initAppBranding?.();
+  branding.setGlobalLoader?.(true);
 
   let hasSession = false;
   const minSplash = new Promise((resolve) => setTimeout(resolve, 1400));
@@ -101,21 +114,27 @@ async function bootstrapAuth() {
     console.error('Error verificando sesión:', err);
     await Promise.all([handleSession(null), minSplash]);
   } finally {
-    setGlobalLoader(false);
+    isBootstrapping = false;
+    branding.setGlobalLoader?.(false);
     if (!hasSession) {
-      playAuthIntro();
+      branding.playAuthIntro?.();
     }
   }
 }
 
 supabase.auth.onAuthStateChange((event, session) => {
-  if (event === 'INITIAL_SESSION') return;
-  handleSession(session).finally(() => {
-    setGlobalLoader(false);
-    if (!session?.user) {
-      playAuthIntro();
-    }
-  });
+  if (isBootstrapping || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
+    return;
+  }
+
+  handleSession(session)
+    .catch((err) => console.error('Error actualizando sesión:', err))
+    .finally(() => {
+      branding.setGlobalLoader?.(false);
+      if (!session?.user) {
+        branding.playAuthIntro?.();
+      }
+    });
 });
 
 bootstrapAuth();
