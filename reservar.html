@@ -6,6 +6,10 @@
   <meta name="description" content="Consulta los números disponibles en tiempo real y aparta tus boletas por WhatsApp." />
   <title>Reservar boletas — Rifamatic</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎟️</text></svg>" />
+ <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sono:wght@500&display=swap" rel="stylesheet" />
+  <link href="https://db.onlinewebfonts.com/c/b5eae9bab2129f4acd5fcd349dc804fe?family=Nirmala" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body class="public-page">
@@ -13,10 +17,14 @@
 
   <header class="topbar">
     <div class="topbar-left">
-      <div class="brand-inline">
+      <a
+          href="https://rifamatic.nikofreelance.app/"
+          class="brand-inline brand-home-link"
+          aria-label="Ir al inicio de Rifamatic"
+        >
           <img src="./assets/logo-horizontal.svg" alt="Rifamatic" class="topbar-logo-full" />
           <img src="./assets/isotipo.svg" alt="Rifamatic" class="topbar-logo-iso" />
-        </div>
+        </a>
     </div>
     <div class="topbar-right">
       <button id="btn-public-refresh" type="button" class="btn btn-outline btn-sm hidden">🔄 Actualizar</button>
@@ -26,7 +34,15 @@
   <main class="container public-main">
     <!-- Estado cargando -->
     <section id="public-loading" class="empty-state">
-      <p class="empty-emoji">⏳</p>
+      <div class="public-loader-stage">
+        <div id="public-loader-lottie" class="loader-lottie hidden" aria-hidden="true"></div>
+        <img
+          id="public-loader-fallback"
+          src="./assets/isotipo.svg"
+          alt="Cargando Rifamatic"
+          class="loader-fallback"
+        />
+      </div>
       <h3>Cargando rifa...</h3>
       <p class="muted">Consultando números disponibles en tiempo real.</p>
     </section>
