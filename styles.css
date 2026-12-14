@@ -1,15 +1,47 @@
 :root {
-  --bg: #0F172A;
-  --surface: #1E293B;
-  --surface-2: #263449;
-  --border: #334155;
-  --primary: #FFB703;
-  --primary-hover: #F5A600;
-  --accent: #10B981;
-  --text: #F8FAFC;
-  --muted: #94A3B8;
   --font-display: 'Sono', ui-monospace, monospace;
-  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'Nirmala', 'Nirmala UI', system-ui, -apple-system, sans-serif;
+  --weight-rotulo: 500;    /* Sono Medium */
+  --weight-bloque: 400;    /* Nirmala Regular */
+  --weight-acento: 300;    /* Nirmala Semilight */
+}
+
+/* Bloques de texto y controles (Nirmala Regular) */
+body,
+p,
+input,
+textarea,
+select,
+button {
+  font-family: var(--font-body);
+  font-weight: var(--weight-bloque);
+}
+
+/* Rótulos principales, títulos y números (Sono Medium) */
+h1,
+h2,
+h3,
+h4,
+.metric-value,
+.ticket-cell .t-num,
+.pill-badge,
+.tab-btn {
+  font-family: var(--font-display);
+  font-weight: var(--weight-rotulo);
+  letter-spacing: -0.02em;
+}
+
+/* Acentos, subtítulos, etiquetas suaves y ayudas (Nirmala Semilight) */
+.muted,
+.small,
+.metric-label,
+.char-counter,
+.user-badge,
+.role-badge,
+.site-footer,
+label span.small {
+  font-family: var(--font-body);
+  font-weight: var(--weight-acento);
 }
 
 body {
