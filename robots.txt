@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Allow: /api/share
+Disallow: /reservar.html
+Disallow: /api/
+
+Sitemap: https://rifamatic.nikofreelance.app/sitemap.xml
