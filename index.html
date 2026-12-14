@@ -3,21 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Rifamatic: administra rifas virtuales, controla pagos y genera posts profesionales en PNG." />
-  <title>Rifamatic — Gestor de Rifas Virtuales</title>
+
+  <!-- SEO principal -->
+  <title>Rifamatic — Crea y Gestiona Rifas Virtuales por WhatsApp</title>
+  <meta name="description" content="Organiza rifas virtuales del 00 al 99 gratis. Controla boletas, cobra por WhatsApp, genera comprobantes de pago y diseña posts PNG listos para compartir." />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Nikofreelance" />
+  <link rel="canonical" href="https://rifamatic.nikofreelance.app/" />
+
+  <!-- Open Graph / WhatsApp / Redes (SEM y tráfico compartido) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_CO" />
+  <meta property="og:site_name" content="Rifamatic" />
+  <meta property="og:url" content="https://rifamatic.nikofreelance.app/" />
+  <meta property="og:title" content="Rifamatic — Crea y Gestiona Rifas Virtuales por WhatsApp" />
+  <meta property="og:description" content="Tablero del 00 al 99, control de pagos, comprobantes digitales y posts 9:16 listos para vender tus boletas más rápido." />
+  <meta property="og:image" content="https://rifamatic.nikofreelance.app/assets/og-default.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Rifamatic — Gestor de Rifas Virtuales" />
+  <meta name="twitter:description" content="Administra rifas virtuales del 00 al 99, controla pagos y genera posts profesionales en PNG." />
+  <meta name="twitter:image" content="https://rifamatic.nikofreelance.app/assets/og-default.png" />
+
+  <!-- PWA e íconos (sin conflictos de caché ni emojis) -->
   <meta name="theme-color" content="#0F172A" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=2" />
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png?v=2" />
-  <link rel="shortcut icon" href="/assets/icon-192.png?v=2" />
   <link rel="apple-touch-icon" href="/assets/icon-192.png?v=2" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎟️</text></svg>" />
- <link rel="preconnect" href="https://fonts.googleapis.com" />
+
+  <!-- Fuentes y estilos optimizados -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://db.onlinewebfonts.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Sono:wght@500&display=swap" rel="stylesheet" />
-  <link href="https://db.onlinewebfonts.com/c/b5eae9bab2129f4acd5fcd349dc804fe?family=Nirmala" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
-  <script defer src="https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_light.min.js"></script>
+  <link href="https://db.onlinewebfonts.com/c/b5eae9bab2129f4acd5fcd349dc804fe?family=Nirmala" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://db.onlinewebfonts.com/c/b5eae9bab2129f4acd5fcd349dc804fe?family=Nirmala" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="/styles.css" />
+
+  <!-- Datos estructurados para Google (Rich Snippets) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Rifamatic",
+    "url": "https://rifamatic.nikofreelance.app/",
+    "description": "Aplicación web para organizar rifas virtuales del 00 al 99, controlar pagos, emitir comprobantes digitales y generar piezas promocionales en PNG.",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "inLanguage": "es",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "COP"
+    },
+    "creator": {
+      "@type": "Organization",
+      "name": "Nikofreelance",
+      "url": "https://www.nikofreelance.app/"
+    }
+  }
+  </script>
 </head>
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
