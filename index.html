@@ -600,6 +600,19 @@
       </div>
     </section>
   </div>
+      <!-- Barra discreta de apoyo al pie del panel -->
+    <section class="container admin-support-wrap">
+      <div class="admin-support-bar">
+        <div class="admin-support-copy">
+          <strong>¿Rifamatic te está ahorrando tiempo?</strong>
+          <span class="muted small">Esta herramienta es gratuita y se mantiene gracias a la comunidad.</span>
+        </div>
+        <button type="button" id="btn-open-coffee" class="btn btn-coffee btn-sm">
+          ☕ Invítame un café
+        </button>
+      </div>
+    </section>
+
 
   <!-- FIRMA DEL DESARROLLADOR (Visible en login y app privada) -->
   <footer class="site-footer">
@@ -693,5 +706,65 @@
     </div>
   </div>
   <script type="module" src="./js/auth.js"></script>
+    <!-- Modal Invítame un café -->
+  <div id="coffee-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="coffee-modal-title">
+    <div class="modal-card coffee-modal-card stack-md">
+      <button type="button" id="btn-close-coffee-x" class="coffee-close-x" aria-label="Cerrar">✕</button>
+
+      <div class="coffee-hero">
+        <div id="coffee-intro-lottie" class="coffee-lottie-box hidden" aria-hidden="true"></div>
+        <img id="coffee-logo-fallback" src="./assets/logo-vertical.svg" alt="Rifamatic" class="coffee-logo-fallback" />
+      </div>
+
+      <div class="coffee-text">
+        <h3 id="coffee-modal-title">¡Gracias por usar Rifamatic!</h3>
+        <p class="muted small">
+          Si esta app te ayuda a organizar tus sorteos y vender más rápido, puedes apoyarme con un café para seguir mejorándola y mantenerla gratis.
+        </p>
+      </div>
+
+      <!-- Opción 1: Llave Bre-B (copia en 1 clic) -->
+      <div class="breb-box">
+        <div class="breb-header">
+          <span class="pill-badge">Colombia · Bre-B</span>
+          <span class="muted small">Sin comisiones</span>
+        </div>
+        <div class="breb-copy-row">
+          <code id="breb-key-text" class="breb-key-code">@tu_llave_breb</code>
+          <button type="button" id="btn-copy-breb" class="btn btn-accent btn-sm">
+            Copiar llave
+          </button>
+        </div>
+      </div>
+
+      <!-- Opción 2: PayPal -->
+      <a
+        id="btn-paypal-link"
+        href="https://www.paypal.me/tuusuario"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn btn-paypal btn-full"
+      >
+        ☕ Apoyar con PayPal
+      </a>
+
+      <button type="button" id="btn-close-coffee" class="btn btn-ghost btn-sm btn-full">
+        Tal vez después
+      </button>
+    </div>
+  </div>
+
+  <!-- Aviso flotante en momentos de satisfacción -->
+  <div id="coffee-nudge" class="coffee-nudge hidden" role="status" aria-live="polite">
+    <div class="coffee-nudge-body">
+      <strong id="coffee-nudge-title">¡Pieza lista para compartir!</strong>
+      <p id="coffee-nudge-msg" class="muted small">Si Rifamatic te ahorró trabajo hoy, puedes invitarme un café para seguir mejorándola.</p>
+    </div>
+    <div class="coffee-nudge-actions">
+      <button type="button" id="btn-nudge-coffee" class="btn btn-coffee btn-sm">☕ Invitar un café</button>
+      <button type="button" id="btn-nudge-dismiss" class="btn btn-ghost btn-sm" aria-label="Cerrar aviso">✕</button>
+    </div>
+  </div>
+
 </body>
 </html>
