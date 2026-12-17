@@ -1,6 +1,8 @@
 import { supabase, showToast } from './supabaseClient.js';
 import { initRafflesModule, loadUserRaffles, resetRafflesState } from './raffles.js';
 import * as branding from './branding.js';
+import { initSupportModule } from './support.js';
+
 
 const authView = document.getElementById('auth-view');
 const appView = document.getElementById('app-view');
@@ -99,6 +101,8 @@ async function handleSession(session) {
 }
 
 async function bootstrapAuth() {
+  initSupportModule();
+
   branding.initAppBranding?.();
   branding.setGlobalLoader?.(true);
 
