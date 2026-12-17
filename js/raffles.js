@@ -25,6 +25,9 @@ import {
   normalizeGridRect,
   loadFontPreset
 } from './templates.js';
+import { triggerCoffeeNudge } from './support.js';
+
+
 
 const TOTAL_TICKETS = 100;
 
@@ -397,6 +400,8 @@ export function initRafflesModule() {
     await redrawCurrentPost();
     const slug = (inputTitle.value.trim() || activeRaffle.title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
     downloadCanvasPNG(postCanvas, `rifamatic-${slug}-${activePostMode}-9x16.png`);
+    triggerCoffeeNudge('post');
+
     showToast('Imagen PNG (1080×1920) descargada.');
   });
 
