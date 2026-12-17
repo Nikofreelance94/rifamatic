@@ -1,5 +1,6 @@
 import { supabase, showToast, formatCurrency, formatDrawDate } from './supabaseClient.js';
 import { renderReceiptCard, canvasToPngFile, downloadCanvasPNG } from './canvasEngine.js';
+mport { triggerCoffeeNudge } from './support.js';
 
 const TOTAL_TICKETS = 100;
 
