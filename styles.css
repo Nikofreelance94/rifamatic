@@ -1290,6 +1290,179 @@ body.has-sticky-bar .public-main {
   text-decoration: underline;
 }
 
+/* ============================================================================
+ * APOYO / INVÍTAME UN CAFÉ (Botón inferior, Modal Lottie y Nudge de satisfacción)
+ * ========================================================================== */
+.admin-support-wrap {
+  padding-top: 0.25rem;
+  padding-bottom: 1.5rem;
+}
+
+.admin-support-bar {
+  background: var(--surface);
+  border: 1px dashed rgba(255, 183, 3, 0.35);
+  border-radius: var(--radius);
+  padding: 0.9rem 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.admin-support-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.btn-coffee {
+  background: rgba(255, 183, 3, 0.14);
+  color: var(--primary);
+  border: 1px solid rgba(255, 183, 3, 0.45);
+}
+
+.btn-coffee:hover:not(:disabled) {
+  background: var(--primary);
+  color: #0F172A;
+}
+
+.coffee-modal-card {
+  position: relative;
+  text-align: center;
+  max-width: 400px;
+}
+
+.coffee-close-x {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 1.05rem;
+  cursor: pointer;
+  padding: 0.25rem 0.45rem;
+  border-radius: 8px;
+}
+
+.coffee-close-x:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.coffee-hero {
+  display: grid;
+  place-items: center;
+  min-height: 112px;
+  margin-top: 0.25rem;
+}
+
+.coffee-lottie-box {
+  width: 190px;
+  height: 120px;
+}
+
+.coffee-logo-fallback {
+  max-width: 165px;
+  height: auto;
+}
+
+.coffee-text h3 {
+  margin: 0 0 0.35rem;
+}
+
+.coffee-text p {
+  margin: 0;
+}
+
+.breb-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  text-align: left;
+}
+
+.breb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.breb-copy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.45rem 0.5rem 0.45rem 0.8rem;
+}
+
+.breb-key-code {
+  font-family: var(--font-display);
+  font-weight: var(--weight-rotulo);
+  font-size: 0.95rem;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-paypal {
+  background: #0070BA;
+  color: #FFFFFF;
+  text-decoration: none;
+}
+
+.btn-paypal:hover {
+  background: #005EA6;
+}
+
+/* Aviso flotante de satisfacción */
+.coffee-nudge {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 180;
+  width: min(360px, calc(100vw - 2rem));
+  background: var(--surface);
+  border: 1px solid rgba(255, 183, 3, 0.45);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  animation: fadeIn 0.25s ease;
+}
+
+.coffee-nudge-body strong {
+  font-family: var(--font-display);
+  font-weight: var(--weight-rotulo);
+  display: block;
+  margin-bottom: 0.2rem;
+}
+
+.coffee-nudge-body p {
+  margin: 0;
+}
+
+.coffee-nudge-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+
 /* Responsive Desktop */
 @media (min-width: 768px) {
   .user-badge { display: inline; }
