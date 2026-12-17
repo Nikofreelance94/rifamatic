@@ -1,6 +1,6 @@
 import { supabase, showToast, formatCurrency, formatDrawDate } from './supabaseClient.js';
 import { renderReceiptCard, canvasToPngFile, downloadCanvasPNG } from './canvasEngine.js';
-mport { triggerCoffeeNudge } from './support.js';
+import { triggerCoffeeNudge } from './support.js';
 
 const TOTAL_TICKETS = 100;
 
@@ -200,6 +200,9 @@ export function initTicketsModule(onChange) {
     currentRaffle.winner_number = winnerNumber;
     updateWinnerPreview();
     showToast('Número ganador guardado.');
+    if (winnerNumber !== null) {
+      triggerCoffeeNudge('winner');
+    }
     if (onTicketsChangedCallback) onTicketsChangedCallback(ticketsMap);
   });
 }
@@ -354,9 +357,11 @@ async function sendDigitalReceiptForCurrentModal() {
         title: `Comprobante — ${currentRaffle.title}`,
         text: `🎟️ ¡Pago confirmado, ${buyerName}! Tus números en "${currentRaffle.title}": ${numsText}. ¡Mucha suerte!`
       });
+      triggerCoffeeNudge('receipt');
     } else {
       downloadCanvasPNG(offscreen, filename);
       showToast('Comprobante PNG descargado listo para enviar por WhatsApp.');
+      triggerCoffeeNudge('receipt');
     }
   } catch (err) {
     if (err?.name !== 'AbortError') {
