@@ -3,8 +3,8 @@ import { mountLottie } from './branding.js';
 
 // Actualiza aquí tus datos reales
 const SUPPORT_CONFIG = {
-  brebKey: '@tu_llave_breb',
-  paypalUrl: 'https://www.paypal.me/tuusuario'
+  brebKey: '@3006389777',
+  paypalUrl: 'https://www.paypal.me/nikofreelance'
 };
 
 const NUDGE_STORAGE_KEY = 'rifamatic_coffee_nudge_shown';
