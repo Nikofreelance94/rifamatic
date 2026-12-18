@@ -527,26 +527,7 @@
         <div id="tickets-grid" class="tickets-grid" aria-label="Grilla interactiva de números"></div>
 
         <!-- Barra flotante de acción masiva (Selección múltiple — Fase 14) -->
-        <div id="multi-select-bar" class="sticky-action-bar hidden" role="region" aria-label="Acciones en lote">
-          <div class="sticky-action-inner">
-            <div class="sticky-action-info">
-              <strong id="multi-select-summary">Toca los números en el tablero para seleccionarlos</strong>
-            </div>
-            <div class="sticky-action-btns">
-              <button id="btn-multi-assign" type="button" class="btn btn-primary btn-sm" disabled>
-                Asignar comprador
-              </button>
-              <button id="btn-multi-release" type="button" class="btn btn-danger btn-sm hidden" disabled>
-                Liberar seleccionadas
-              </button>
-              <button id="btn-multi-clear" type="button" class="btn btn-ghost btn-sm">
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
+      
       <!-- PESTAÑA 3: GENERADOR DE POSTS CANVAS -->
       <div id="tab-posts" class="tab-panel hidden">
         <div class="posts-layout">
@@ -652,11 +633,21 @@
           <button id="btn-release-ticket" type="button" class="btn btn-danger btn-sm hidden">Liberar número</button>
           <button type="submit" class="btn btn-primary">Guardar boleta</button>
           <!-- Dentro de #ticket-modal .modal-actions -->
-        <div class="modal-actions">
-          <button id="btn-release-ticket" type="button" class="btn btn-danger btn-sm hidden">Liberar número</button>
-          <button id="btn-send-receipt" type="button" class="btn btn-accent btn-sm hidden">🎟️ Enviar comprobante</button>
-          <button type="submit" class="btn btn-primary">Guardar boleta</button>
+               <div class="modal-actions">
+          <button type="button" id="btn-release-ticket" class="btn btn-danger btn-sm hidden">
+            Liberar
+          </button>
+          <button type="button" id="btn-send-receipt" class="btn btn-accent btn-sm hidden">
+            🎟️ Enviar comprobante
+          </button>
+          <button type="button" id="btn-close-modal" class="btn btn-ghost btn-sm">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm">
+            Guardar
+          </button>
         </div>
+
         </div>
       </form>
     </div>
@@ -765,6 +756,20 @@
       <button type="button" id="btn-nudge-dismiss" class="btn btn-ghost btn-sm" aria-label="Cerrar aviso">✕</button>
     </div>
   </div>
+  
+    <div id="multi-select-bar" class="sticky-action-bar hidden">
+    <div class="sticky-action-inner">
+      <div class="sticky-action-info">
+        <strong id="multi-select-summary">Toca los números en el tablero para seleccionarlos</strong>
+      </div>
+      <div class="sticky-action-btns">
+        <button type="button" id="btn-multi-clear" class="btn btn-ghost btn-sm">Cancelar</button>
+        <button type="button" id="btn-multi-release" class="btn btn-danger btn-sm hidden" disabled>Liberar</button>
+        <button type="button" id="btn-multi-assign" class="btn btn-primary btn-sm" disabled>✓ Asignar seleccionadas</button>
+      </div>
+    </div>
+  </div>
+
 
 </body>
 </html>
