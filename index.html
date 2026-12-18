@@ -69,7 +69,7 @@
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <div id="app-loader" class="app-loader hidden" aria-live="polite" aria-label="Cargando Rifamatic">
+  <div id="app-loader" class="app-loader" aria-live="polite" aria-label="Cargando Rifamatic">
     <div id="global-loader-lottie" class="loader-lottie hidden"></div>
     <img id="global-loader-fallback" src="/assets/isotipo.svg" alt="Cargando Rifamatic" class="loader-fallback" />
   </div>
@@ -158,11 +158,6 @@
         <div>
           <h2 id="workspace-raffle-title">Rifa sin título</h2>
           <p id="workspace-raffle-subtitle" class="muted"></p>
-        </div>
-        <div class="workspace-header-actions">
-          <button id="btn-open-collaborators" type="button" class="btn btn-outline btn-sm">👥 Colaboradores</button>
-          <button id="btn-duplicate-raffle" type="button" class="btn btn-outline btn-sm">📑 Duplicar rifa</button>
-          <button id="btn-delete-raffle" type="button" class="btn btn-danger btn-sm">Eliminar rifa</button>
         </div>
       </div>
 
@@ -577,6 +572,16 @@
           <div class="canvas-stage card">
             <canvas id="post-canvas" width="1080" height="1920" aria-label="Vista previa del post generado"></canvas>
           </div>
+        </div>
+      </div>
+
+      <!-- Acciones de la rifa al final del panel, antes de Invítame un café -->
+      <div class="card row-between" style="margin-top: 1.5rem; flex-wrap: wrap;">
+        <span class="muted small">Administración de esta rifa</span>
+        <div class="workspace-header-actions">
+          <button id="btn-open-collaborators" type="button" class="btn btn-outline btn-sm">👥 Colaboradores</button>
+          <button id="btn-duplicate-raffle" type="button" class="btn btn-outline btn-sm">📑 Duplicar rifa</button>
+          <button id="btn-delete-raffle" type="button" class="btn btn-danger btn-sm">Eliminar rifa</button>
         </div>
       </div>
     </section>
