@@ -3,7 +3,7 @@ import { mountLottie } from './branding.js';
 
 // Actualiza aquí tus datos reales
 const SUPPORT_CONFIG = {
-  brebKey: '@3006389777',
+  brebKey: 'dav_nick@hotmail.com',
   paypalUrl: 'https://www.paypal.me/nikofreelance'
 };
 
