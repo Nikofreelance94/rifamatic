@@ -6,7 +6,7 @@
 
 :root {
   --bg: #0F172A;
-  --surface: #1E293B;
+  --surface: #1C273A;
   --surface-2: #263449;
   --border: #334155;
   --primary: #FFB703;
@@ -19,9 +19,10 @@
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   --font-display: 'Sono', ui-monospace, monospace;
   --font-body: 'Nirmala', 'Nirmala UI', system-ui, -apple-system, sans-serif;
-  --weight-rotulo: 500;    /* Sono Medium */
-  --weight-bloque: 400;    /* Nirmala Regular */
-  --weight-acento: 300;    /* Nirmala Semilight */
+  --weight-rotulo: 500;       /* Sono Medium */
+  --weight-rotulo-light: 300; /* Sono Light */
+  --weight-bloque: 400;       /* Nirmala Regular */
+  --weight-acento: 300;       /* Nirmala Semilight */
 }
 
 /* Base y textura de cuadrícula */
@@ -62,6 +63,13 @@ h4,
 .tab-btn {
   font-family: var(--font-display);
   font-weight: var(--weight-rotulo);
+  letter-spacing: -0.02em;
+}
+
+/* Rótulos ligeros (Sono Light) */
+.font-display-light {
+  font-family: var(--font-display);
+  font-weight: var(--weight-rotulo-light);
   letter-spacing: -0.02em;
 }
 
@@ -864,16 +872,20 @@ input:focus, select:focus, textarea:focus {
 
 .tickets-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.5rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+  width: 100%;
 }
 
 .ticket-cell {
   position: relative;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 0.55rem 0.3rem;
+  padding: 0.5rem 0.25rem;
   text-align: center;
   cursor: pointer;
   color: var(--text);
@@ -881,16 +893,17 @@ input:focus, select:focus, textarea:focus {
   flex-direction: column;
   align-items: center;
   gap: 0.15rem;
-  min-height: 64px;
+  min-height: 60px;
   justify-content: center;
   transition: transform 0.1s ease, border-color 0.15s ease;
 }
 
 .ticket-cell:hover { transform: translateY(-1px); border-color: var(--text); }
-.ticket-cell .t-num { font-size: 1rem; }
+.ticket-cell .t-num { font-size: 0.95rem; line-height: 1.1; }
 .ticket-cell .t-buyer {
-  font-size: 0.7rem;
-  max-width: 100%;
+  display: block;
+  width: 100%;
+  font-size: 0.68rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -931,23 +944,43 @@ input:focus, select:focus, textarea:focus {
   line-height: 1;
 }
 
+@media (min-width: 440px) {
+  .tickets-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+}
+
+@media (min-width: 720px) {
+  .tickets-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .tickets-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
 #tab-tickets.has-multi-bar,
 body.has-sticky-bar .public-main {
-  padding-bottom: 5.5rem;
+  padding-bottom: 6.5rem;
 }
 
 /* Barra fija inferior (Multi-selección y Reserva WhatsApp) */
 .sticky-action-bar {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 120;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: max(0.85rem, env(safe-area-inset-bottom));
+  z-index: 150;
   background: rgba(15, 23, 42, 0.96);
   backdrop-filter: blur(10px);
-  border-top: 1px solid var(--border);
-  padding: 0.8rem 1rem;
-  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 183, 3, 0.45);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
 }
 
 .sticky-action-inner {
@@ -1462,13 +1495,11 @@ body.has-sticky-bar .public-main {
   gap: 0.5rem;
 }
 
-
 /* Responsive Desktop */
 @media (min-width: 768px) {
   .user-badge { display: inline; }
   .two-cols { grid-template-columns: 1fr 1fr; }
   .metrics-grid { grid-template-columns: repeat(4, 1fr); }
-  .tickets-grid { grid-template-columns: repeat(10, 1fr); }
   .design-grid { grid-template-columns: 1fr 1fr; }
   .posts-layout { grid-template-columns: 360px 1fr; align-items: start; }
   .public-meta-grid { grid-template-columns: repeat(4, 1fr); }
