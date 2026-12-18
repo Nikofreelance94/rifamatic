@@ -73,11 +73,10 @@
     <div id="global-loader-lottie" class="loader-lottie hidden"></div>
     <img id="global-loader-fallback" src="/assets/isotipo.svg" alt="Cargando Rifamatic" class="loader-fallback" />
   </div>
-          
+
   <!-- VISTA 1: AUTENTICACIÓN -->
   <main id="auth-view" class="auth-shell">
     <section class="auth-card">
-      
       <div class="brand-mark-vertical">
         <div id="auth-isologo-intro" class="auth-lottie-box" aria-label="Rifamatic"></div>
         <img id="auth-logo-fallback" src="./assets/logo-vertical.svg" alt="Rifamatic" class="auth-logo-fallback" />
@@ -114,7 +113,7 @@
     <header class="topbar">
       <div class="topbar-left">
         <button id="btn-back-dashboard" type="button" class="btn btn-ghost hidden">← Mis Rifas</button>
-<a
+        <a
           href="https://rifamatic.nikofreelance.app/"
           class="brand-inline brand-home-link"
           aria-label="Ir al inicio de Rifamatic"
@@ -138,11 +137,13 @@
         </div>
         <button id="btn-new-raffle" type="button" class="btn btn-primary">+ Nueva Rifa</button>
       </div>
-<div class="filter-group" style="margin-bottom: 1rem;" role="group" aria-label="Filtrar rifas">
+
+      <div class="filter-group" style="margin-bottom: 1rem;" role="group" aria-label="Filtrar rifas">
         <button type="button" class="filter-btn dash-filter-btn active" data-dash-filter="all">Todas</button>
         <button type="button" class="filter-btn dash-filter-btn" data-dash-filter="active">🟢 Activas</button>
         <button type="button" class="filter-btn dash-filter-btn" data-dash-filter="finished">🏁 Finalizadas</button>
       </div>
+
       <div id="raffles-grid" class="raffles-grid"></div>
 
       <div id="raffles-empty" class="empty-state hidden">
@@ -153,7 +154,7 @@
 
     <!-- VISTA 3: ESPACIO DE TRABAJO -->
     <section id="workspace-view" class="container hidden">
-     <div class="workspace-header">
+      <div class="workspace-header">
         <div>
           <h2 id="workspace-raffle-title">Rifa sin título</h2>
           <p id="workspace-raffle-subtitle" class="muted"></p>
@@ -169,7 +170,7 @@
         👥 Estás en modo <strong>Colaborador</strong>: puedes apartar boletas, enviar comprobantes y descargar posts. Solo el dueño puede modificar el diseño o los datos de la rifa.
       </div>
 
-      <!-- Barra compacta: Enlace público de reserva (Fase 14) -->
+      <!-- Barra compacta: Enlace público de reserva -->
       <div class="public-link-bar card">
         <div class="public-link-meta">
           <strong class="small">🔗 Enlace público de reserva por WhatsApp</strong>
@@ -525,9 +526,8 @@
         </div>
 
         <div id="tickets-grid" class="tickets-grid" aria-label="Grilla interactiva de números"></div>
+      </div>
 
-        <!-- Barra flotante de acción masiva (Selección múltiple — Fase 14) -->
-      
       <!-- PESTAÑA 3: GENERADOR DE POSTS CANVAS -->
       <div id="tab-posts" class="tab-panel hidden">
         <div class="posts-layout">
@@ -580,8 +580,8 @@
         </div>
       </div>
     </section>
-  </div>
-      <!-- Barra discreta de apoyo al pie del panel -->
+
+    <!-- Barra discreta de apoyo al pie del panel -->
     <section class="container admin-support-wrap">
       <div class="admin-support-bar">
         <div class="admin-support-copy">
@@ -593,7 +593,7 @@
         </button>
       </div>
     </section>
-
+  </div>
 
   <!-- FIRMA DEL DESARROLLADOR (Visible en login y app privada) -->
   <footer class="site-footer">
@@ -631,23 +631,8 @@
 
         <div class="modal-actions">
           <button id="btn-release-ticket" type="button" class="btn btn-danger btn-sm hidden">Liberar número</button>
-          <button type="submit" class="btn btn-primary">Guardar boleta</button>
-          <!-- Dentro de #ticket-modal .modal-actions -->
-               <div class="modal-actions">
-          <button type="button" id="btn-release-ticket" class="btn btn-danger btn-sm hidden">
-            Liberar
-          </button>
-          <button type="button" id="btn-send-receipt" class="btn btn-accent btn-sm hidden">
-            🎟️ Enviar comprobante
-          </button>
-          <button type="button" id="btn-close-modal" class="btn btn-ghost btn-sm">
-            Cancelar
-          </button>
-          <button type="submit" class="btn btn-primary btn-sm">
-            Guardar
-          </button>
-        </div>
-
+          <button id="btn-send-receipt" type="button" class="btn btn-accent btn-sm hidden">🎟️ Enviar comprobante</button>
+          <button type="submit" class="btn btn-primary btn-sm">Guardar boleta</button>
         </div>
       </form>
     </div>
@@ -696,8 +681,8 @@
       <div id="collaborators-list" class="stack-sm"></div>
     </div>
   </div>
-  <script type="module" src="./js/auth.js"></script>
-    <!-- Modal Invítame un café -->
+
+  <!-- Modal Invítame un café -->
   <div id="coffee-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="coffee-modal-title">
     <div class="modal-card coffee-modal-card stack-md">
       <button type="button" id="btn-close-coffee-x" class="coffee-close-x" aria-label="Cerrar">✕</button>
@@ -756,8 +741,9 @@
       <button type="button" id="btn-nudge-dismiss" class="btn btn-ghost btn-sm" aria-label="Cerrar aviso">✕</button>
     </div>
   </div>
-  
-    <div id="multi-select-bar" class="sticky-action-bar hidden">
+
+  <!-- Barra flotante de acción masiva (Selección múltiple) -->
+  <div id="multi-select-bar" class="sticky-action-bar hidden">
     <div class="sticky-action-inner">
       <div class="sticky-action-info">
         <strong id="multi-select-summary">Toca los números en el tablero para seleccionarlos</strong>
@@ -770,6 +756,6 @@
     </div>
   </div>
 
-
+  <script type="module" src="./js/auth.js"></script>
 </body>
 </html>
