@@ -22,12 +22,9 @@ import {
   DEFAULT_GRID_RECT,
   MASTER_PALETTE_DEFAULTS,
   normalizeBgStyle,
-  normalizeGridRect,
   loadFontPreset
 } from './templates.js';
 import { triggerCoffeeNudge } from './support.js';
-
-
 
 const TOTAL_TICKETS = 100;
 
@@ -48,6 +45,9 @@ let dashboardFilter = 'all';
 let activePostMode = 'sales';
 let activeDesignMode = 'ai-studio';
 let emojiPickerInitialized = false;
+
+let currentCanvaWidth = 1080;
+let currentCanvaHeight = 1920;
 
 let pendingLogoBlob = null;
 let pendingLogoPreviewUrl = null;
@@ -154,25 +154,6 @@ const btnResetGridRect = document.getElementById('btn-reset-grid-rect');
 const btnGoPostsPreview = document.getElementById('btn-go-posts-preview');
 const canvaMiniPreview = document.getElementById('canva-mini-preview');
 
-const dims = getNormalizedCanvaDimensions(img.naturalWidth, img.naturalHeight);
-
-// Guarda las dimensiones dentro del objeto palette / configuración de la rifa
-currentPalette.canva_width = dims.width;
-currentPalette.canva_height = dims.height;
-
-// Ajusta sliders y mini preview al nuevo formato
-syncCanvaCalibratorBounds(dims.width, dims.height);
-
-// Recalcula un recuadro inicial centrado que quepa dentro del nuevo alto
-const defaultGridSize = Math.min(dims.width - 80, dims.height - 160);
-currentGridRect = {
-  x: Math.round((dims.width - defaultGridSize) / 2),
-  y: Math.round((dims.height - defaultGridSize) / 2),
-  w: defaultGridSize,
-  h: defaultGridSize
-};
-
-
 const btnSaveRaffle = document.getElementById('btn-save-raffle');
 
 const postCanvas = document.getElementById('post-canvas');
@@ -190,11 +171,11 @@ export function initRafflesModule() {
     }
   });
 
-  document.getElementById('btn-new-raffle').addEventListener('click', createNewRaffle);
-  document.getElementById('btn-empty-new-raffle').addEventListener('click', createNewRaffle);
-  btnBackDashboard.addEventListener('click', () => loadUserRaffles(currentUser));
+  document.getElementById('btn-new-raffle')?.addEventListener('click', createNewRaffle);
+  document.getElementById('btn-empty-new-raffle')?.addEventListener('click', createNewRaffle);
+  btnBackDashboard?.addEventListener('click', () => loadUserRaffles(currentUser));
   btnDuplicateRaffle?.addEventListener('click', duplicateActiveRaffle);
-  btnDeleteRaffle.addEventListener('click', deleteActiveRaffle);
+  btnDeleteRaffle?.addEventListener('click', deleteActiveRaffle);
 
   // Filtros del Dashboard (Todas / Activas / Finalizadas)
   document.querySelectorAll('.dash-filter-btn').forEach((btn) => {
@@ -228,9 +209,9 @@ export function initRafflesModule() {
     });
   });
 
-  inputPrizeName.addEventListener('input', updatePrizeCharCounter);
+  inputPrizeName?.addEventListener('input', updatePrizeCharCounter);
 
-  inputPaymentPhone.addEventListener('input', () => {
+  inputPaymentPhone?.addEventListener('input', () => {
     const clean = inputPaymentPhone.value.replace(/\D/g, '').slice(0, 10);
     if (inputPaymentPhone.value !== clean) inputPaymentPhone.value = clean;
     updatePhoneHint();
@@ -240,7 +221,7 @@ export function initRafflesModule() {
     btn.addEventListener('click', () => setDesignModeUI(btn.dataset.designMode));
   });
 
-  inputCoverEmoji.addEventListener('input', (e) => {
+  inputCoverEmoji?.addEventListener('input', (e) => {
     if (e.isComposing) return;
     const raw = inputCoverEmoji.value;
     if (!raw.trim()) return;
@@ -248,7 +229,7 @@ export function initRafflesModule() {
     if (lastEmoji && inputCoverEmoji.value !== lastEmoji) inputCoverEmoji.value = lastEmoji;
   });
 
-  inputCoverEmoji.addEventListener('blur', () => {
+  inputCoverEmoji?.addEventListener('blur', () => {
     if (!inputCoverEmoji.value.trim()) inputCoverEmoji.value = '🎟️';
   });
 
@@ -267,7 +248,7 @@ export function initRafflesModule() {
   inputFontPreset?.addEventListener('change', () => loadFontPreset(inputFontPreset.value));
   btnExtractColors?.addEventListener('click', () => runCombinedColorExtraction(true));
 
-  inputLogoFile.addEventListener('change', async (e) => {
+  inputLogoFile?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     selectedRawLogoFile = file;
@@ -329,7 +310,7 @@ export function initRafflesModule() {
     await runCombinedColorExtraction(false);
   });
 
-  inputPrizeFile.addEventListener('change', async (e) => {
+  inputPrizeFile?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     selectedRawPrizeFile = file;
@@ -339,7 +320,7 @@ export function initRafflesModule() {
     await runCombinedColorExtraction(false);
   });
 
-  btnRemoveBg.addEventListener('click', async () => {
+  btnRemoveBg?.addEventListener('click', async () => {
     if (!selectedRawPrizeFile) return;
     btnRemoveBg.disabled = true;
     bgProgressWrap.classList.remove('hidden');
@@ -365,10 +346,15 @@ export function initRafflesModule() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const compressed = await compressFileTo9x16Blob(file, 1080, 1920);
-      setPendingCanvaBg(compressed);
+      const { blob, width, height } = await compressFileKeepingAspectRatio(file, 1080);
+      currentCanvaWidth = width;
+      currentCanvaHeight = height;
+
+      setPendingCanvaBg(blob);
+      syncCanvaCalibratorBounds(width, height);
+      applyGridRectToSliders(getCenteredDefaultGridRect(width, height));
       updateCanvaMiniCalibrator();
-      await detectCanvaGridAndColors(compressed);
+      await detectCanvaGridAndColors(blob);
     } catch (err) {
       showToast(`No se pudo procesar la imagen de Canva: ${err.message}`, 'error');
     }
@@ -377,7 +363,7 @@ export function initRafflesModule() {
   btnRedetectCanvaGrid?.addEventListener('click', async () => {
     const source = pendingCanvaBgBlob || activeRaffle?.palette?.custom_bg_url;
     if (!source) {
-      showToast('Primero sube tu imagen base de Canva (9:16).', 'warn');
+      showToast('Primero sube tu imagen base de Canva.', 'warn');
       return;
     }
     await detectCanvaGridAndColors(source);
@@ -393,15 +379,16 @@ export function initRafflesModule() {
   inputCanvaTransparentFree?.addEventListener('change', updateCanvaMiniCalibrator);
 
   btnResetGridRect?.addEventListener('click', async () => {
-    applyGridRectToSliders(DEFAULT_GRID_RECT);
+    const centeredRect = getCenteredDefaultGridRect(currentCanvaWidth, currentCanvaHeight);
+    applyGridRectToSliders(centeredRect);
     updateCanvaMiniCalibrator();
     const source = pendingCanvaBgBlob || activeRaffle?.palette?.custom_bg_url;
-    if (source) await extractCanvaFrameColors(source, DEFAULT_GRID_RECT);
-    showToast('Recuadro restablecido al centro 1000×1000.');
+    if (source) await extractCanvaFrameColors(source, centeredRect);
+    showToast(`Recuadro restablecido (${centeredRect.w}×${centeredRect.h} px).`);
   });
 
   btnGoPostsPreview?.addEventListener('click', () => switchTab('posts'));
-  raffleForm.addEventListener('submit', saveActiveRaffle);
+  raffleForm?.addEventListener('submit', saveActiveRaffle);
 
   document.querySelectorAll('.post-mode-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -412,22 +399,22 @@ export function initRafflesModule() {
     });
   });
 
-  btnRefreshCanvas.addEventListener('click', redrawCurrentPost);
+  btnRefreshCanvas?.addEventListener('click', redrawCurrentPost);
 
-  btnDownloadPng.addEventListener('click', async () => {
+  btnDownloadPng?.addEventListener('click', async () => {
     if (!activeRaffle) return;
     await redrawCurrentPost();
     const slug = (inputTitle.value.trim() || activeRaffle.title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    downloadCanvasPNG(postCanvas, `rifamatic-${slug}-${activePostMode}-9x16.png`);
+    const dimsTag = `${postCanvas.width}x${postCanvas.height}`;
+    downloadCanvasPNG(postCanvas, `rifamatic-${slug}-${activePostMode}-${dimsTag}.png`);
     triggerCoffeeNudge('post');
-
-    showToast('Imagen PNG (1080×1920) descargada.');
+    showToast(`Imagen PNG (${postCanvas.width}×${postCanvas.height}) descargada.`);
   });
 
   btnSharePng?.addEventListener('click', sharePostDirectly);
 
-  btnGenerateCopy.addEventListener('click', generateWhatsappCopy);
-  btnCopyWhatsapp.addEventListener('click', async () => {
+  btnGenerateCopy?.addEventListener('click', generateWhatsappCopy);
+  btnCopyWhatsapp?.addEventListener('click', async () => {
     if (!aiCopyOutput.value.trim()) return;
     const ok = await copyTextSafe(aiCopyOutput.value);
     showToast(ok ? 'Mensaje copiado.' : 'No se pudo copiar.', ok ? 'success' : 'error');
@@ -610,7 +597,8 @@ async function sharePostDirectly() {
   try {
     await redrawCurrentPost();
     const slug = (liveRaffle.title || 'rifa').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const filename = `rifamatic-${slug}-${activePostMode}-9x16.png`;
+    const dimsTag = `${postCanvas.width}x${postCanvas.height}`;
+    const filename = `rifamatic-${slug}-${activePostMode}-${dimsTag}.png`;
     const pngFile = await canvasToPngFile(postCanvas, filename);
 
     const canNativeShare =
@@ -627,8 +615,10 @@ async function sharePostDirectly() {
           : `🎟️ ${liveRaffle.title} — Aparta tu número aquí: ${shareUrl}`;
 
       await navigator.share({ files: [pngFile], title: liveRaffle.title, text: shareText });
+      triggerCoffeeNudge('post');
     } else {
       downloadCanvasPNG(postCanvas, filename);
+      triggerCoffeeNudge('post');
       showToast('Tu navegador no permite compartir directo; descargamos el PNG.', 'warn');
     }
   } catch (err) {
@@ -677,7 +667,6 @@ export async function loadUserRaffles(user) {
   currentUser = user;
   showDashboard();
 
-  // RLS devuelve automáticamente las rifas propias + las compartidas como colaborador
   const { data, error } = await supabase
     .from('raffles')
     .select('*, tickets(is_paid)')
@@ -811,8 +800,59 @@ function applyRoleRestrictionsUI() {
 }
 
 /* ============================================================================
- * FLUJO DE DISEÑO, CANVA, EMOJIS Y GUARDADO
+ * FLUJO DE DISEÑO, CANVA (DIMENSIONES DINÁMICAS), EMOJIS Y GUARDADO
  * ========================================================================== */
+
+function getNormalizedCanvaDimensions(naturalW, naturalH) {
+  const baseW = 1080;
+  const ratio = naturalH && naturalW ? naturalH / naturalW : 16 / 9;
+  const targetH = Math.max(540, Math.min(2400, Math.round((baseW * ratio) / 2) * 2));
+  return { width: baseW, height: targetH };
+}
+
+function getCenteredDefaultGridRect(width = 1080, height = 1920) {
+  const size = Math.min(width - 80, height - 160, 1000);
+  const safeSize = Math.max(260, Math.round(size / 2) * 2);
+  return {
+    x: Math.round((width - safeSize) / 2),
+    y: Math.round((height - safeSize) / 2),
+    w: safeSize,
+    h: safeSize
+  };
+}
+
+function clampGridRectToCanvas(rect, width = currentCanvaWidth, height = currentCanvaHeight) {
+  const fallback = getCenteredDefaultGridRect(width, height);
+  const w = Math.max(260, Math.min(width, Number(rect?.w) || fallback.w));
+  const h = Math.max(260, Math.min(height, Number(rect?.h) || fallback.h));
+  const x = Math.max(0, Math.min(width - w, Number(rect?.x) ?? fallback.x));
+  const y = Math.max(0, Math.min(height - h, Number(rect?.y) ?? fallback.y));
+  return {
+    x: Math.round(x),
+    y: Math.round(y),
+    w: Math.round(w),
+    h: Math.round(h)
+  };
+}
+
+function syncCanvaCalibratorBounds(width = 1080, height = 1920) {
+  const dimLabel = document.getElementById('canva-dim-label');
+
+  if (dimLabel) dimLabel.textContent = `Coordenadas sobre ${width}×${height} px`;
+
+  if (canvaMiniPreview) {
+    const miniW = 216;
+    const miniH = Math.round((miniW * height) / width);
+    canvaMiniPreview.width = miniW;
+    canvaMiniPreview.height = miniH;
+    canvaMiniPreview.style.aspectRatio = `${width} / ${height}`;
+  }
+
+  if (sliderRectX) sliderRectX.max = String(Math.max(0, width - 260));
+  if (sliderRectY) sliderRectY.max = String(Math.max(0, height - 260));
+  if (sliderRectW) sliderRectW.max = String(width);
+  if (sliderRectH) sliderRectH.max = String(height);
+}
 
 async function openEmojiModal() {
   emojiModal.classList.remove('hidden');
@@ -872,7 +912,8 @@ function closeEmojiModal() {
 async function detectCanvaGridAndColors(source) {
   setCanvaStatus('🔍 Detectando ubicación de la grilla y colores de tu diseño...');
   btnRedetectCanvaGrid.disabled = true;
-  let detectedRect = { ...DEFAULT_GRID_RECT };
+  const fallbackRect = getCenteredDefaultGridRect(currentCanvaWidth, currentCanvaHeight);
+  let detectedRect = { ...fallbackRect };
   let detectionOk = false;
 
   try {
@@ -888,12 +929,19 @@ async function detectCanvaGridAndColors(source) {
     if (data?.found && Array.isArray(data.box_2d) && data.box_2d.length === 4) {
       const [ymin, xmin, ymax, xmax] = data.box_2d;
       const candidate = {
-        x: Math.round((xmin / 1000) * 1080),
-        y: Math.round((ymin / 1000) * 1920),
-        w: Math.round(((xmax - xmin) / 1000) * 1080),
-        h: Math.round(((ymax - ymin) / 1000) * 1920)
+        x: Math.round((xmin / 1000) * currentCanvaWidth),
+        y: Math.round((ymin / 1000) * currentCanvaHeight),
+        w: Math.round(((xmax - xmin) / 1000) * currentCanvaWidth),
+        h: Math.round(((ymax - ymin) / 1000) * currentCanvaHeight)
       };
-      if (candidate.w >= 260 && candidate.h >= 260 && candidate.x >= 0 && candidate.y >= 0 && candidate.x + candidate.w <= 1080 && candidate.y + candidate.h <= 1920) {
+      if (
+        candidate.w >= 260 &&
+        candidate.h >= 260 &&
+        candidate.x >= 0 &&
+        candidate.y >= 0 &&
+        candidate.x + candidate.w <= currentCanvaWidth &&
+        candidate.y + candidate.h <= currentCanvaHeight
+      ) {
         detectedRect = candidate;
         detectionOk = true;
         applyGridRectToSliders(detectedRect);
@@ -902,15 +950,15 @@ async function detectCanvaGridAndColors(source) {
     }
 
     if (detectionOk) {
-      setCanvaStatus(`✅ Grilla ubicada (${detectedRect.w}×${detectedRect.h} px).`);
+      setCanvaStatus(`✅ Grilla ubicada (${detectedRect.w}×${detectedRect.h} px sobre ${currentCanvaWidth}×${currentCanvaHeight}).`);
       showToast('✨ Grilla y colores detectados.');
     } else {
-      applyGridRectToSliders(DEFAULT_GRID_RECT);
+      applyGridRectToSliders(fallbackRect);
       if (canvaManualDetails) canvaManualDetails.open = true;
       setCanvaStatus('ℹ️ Ajusta los sliders manualmente si lo necesitas.');
     }
   } catch (err) {
-    applyGridRectToSliders(DEFAULT_GRID_RECT);
+    applyGridRectToSliders(fallbackRect);
     if (canvaManualDetails) canvaManualDetails.open = true;
     setCanvaStatus(`⚠️ Detección omitida (${err.message}). Usa el ajuste manual.`);
   } finally {
@@ -919,41 +967,6 @@ async function detectCanvaGridAndColors(source) {
     await extractCanvaFrameColors(source, detectedRect);
   }
 }
-
-function getNormalizedCanvaDimensions(naturalW, naturalH) {
-  const baseW = 1080;
-  const ratio = naturalH && naturalW ? naturalH / naturalW : 16 / 9;
-  // Redondea a número par para evitar bordes borrosos en Canvas
-  const targetH = Math.max(540, Math.min(2400, Math.round((baseW * ratio) / 2) * 2));
-  return { width: baseW, height: targetH };
-}
-
-function syncCanvaCalibratorBounds(width = 1080, height = 1920) {
-  const dimLabel = document.getElementById('canva-dim-label');
-  const miniCanvas = document.getElementById('canva-mini-preview');
-  const sX = document.getElementById('slider-rect-x');
-  const sY = document.getElementById('slider-rect-y');
-  const sW = document.getElementById('slider-rect-w');
-  const sH = document.getElementById('slider-rect-h');
-
-  if (dimLabel) dimLabel.textContent = `Coordenadas sobre ${width}×${height} px`;
-
-  // Ajusta la mini vista previa a la proporción real (base 216 px de ancho)
-  if (miniCanvas) {
-    const miniW = 216;
-    const miniH = Math.round((miniW * height) / width);
-    miniCanvas.width = miniW;
-    miniCanvas.height = miniH;
-    miniCanvas.style.aspectRatio = `${width} / ${height}`;
-  }
-
-  // Recalcula los límites máximos de los 4 sliders
-  if (sX) sX.max = String(Math.max(0, width - 260));
-  if (sY) sY.max = String(Math.max(0, height - 260));
-  if (sW) sW.max = String(width);
-  if (sH) sH.max = String(height);
-}
-
 
 async function extractCanvaFrameColors(source, excludeRect) {
   try {
@@ -1122,7 +1135,7 @@ function setDesignModeUI(mode) {
 }
 
 function getGridRectFromSliders() {
-  return normalizeGridRect({
+  return clampGridRectToCanvas({
     x: Number(sliderRectX?.value),
     y: Number(sliderRectY?.value),
     w: Number(sliderRectW?.value),
@@ -1131,7 +1144,7 @@ function getGridRectFromSliders() {
 }
 
 function applyGridRectToSliders(rect) {
-  const r = normalizeGridRect(rect);
+  const r = clampGridRectToCanvas(rect);
   if (sliderRectX) sliderRectX.value = String(r.x);
   if (sliderRectY) sliderRectY.value = String(r.y);
   if (sliderRectW) sliderRectW.value = String(r.w);
@@ -1149,7 +1162,12 @@ function syncRectSliderLabels() {
 
 function updateCanvaMiniCalibrator() {
   const bgUrl = pendingCanvaBgPreviewUrl || activeRaffle?.palette?.custom_bg_url || null;
-  renderCanvaCalibrationPreview(canvaMiniPreview, bgUrl, getGridRectFromSliders(), Boolean(inputCanvaTransparentFree?.checked));
+  renderCanvaCalibrationPreview(
+    canvaMiniPreview,
+    bgUrl,
+    getGridRectFromSliders(),
+    Boolean(inputCanvaTransparentFree?.checked)
+  );
 }
 
 async function safeFetchJson(url, options, maxRetries = 1) {
@@ -1218,24 +1236,27 @@ function loadImgElement(src, useCors) {
   });
 }
 
-async function compressFileTo9x16Blob(file, targetW = 1080, targetH = 1920) {
+async function compressFileKeepingAspectRatio(file, baseW = 1080) {
   const url = URL.createObjectURL(file);
   try {
     const img = await loadImgElement(url, false);
     if (!img) throw new Error('No se pudo leer la imagen.');
+    const srcW = img.naturalWidth || img.width || baseW;
+    const srcH = img.naturalHeight || img.height || 1920;
+    const { width, height } = getNormalizedCanvaDimensions(srcW, srcH);
+
     const canvas = document.createElement('canvas');
-    canvas.width = targetW;
-    canvas.height = targetH;
+    canvas.width = width;
+    canvas.height = height;
     const ctx = canvas.getContext('2d');
-    const srcW = img.naturalWidth || img.width || targetW;
-    const srcH = img.naturalHeight || img.height || targetH;
-    const scale = Math.max(targetW / srcW, targetH / srcH);
-    const drawW = srcW * scale;
-    const drawH = srcH * scale;
-    ctx.drawImage(img, (targetW - drawW) / 2, (targetH - drawH) / 2, drawW, drawH);
+    ctx.drawImage(img, 0, 0, width, height);
+
     const webpBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.88));
-    if (webpBlob && webpBlob.type === 'image/webp') return webpBlob;
-    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    const blob = webpBlob && webpBlob.type === 'image/webp'
+      ? webpBlob
+      : await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+
+    return { blob, width, height };
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -1270,15 +1291,15 @@ function clearPendingMedia() {
   pendingLogoBlob = pendingLogoPreviewUrl = selectedRawLogoFile = null;
   pendingPrizeBlob = pendingPrizePreviewUrl = selectedRawPrizeFile = null;
   pendingCanvaBgBlob = pendingCanvaBgPreviewUrl = null;
-  inputLogoFile.value = '';
-  inputPrizeFile.value = '';
+  if (inputLogoFile) inputLogoFile.value = '';
+  if (inputPrizeFile) inputPrizeFile.value = '';
   if (inputCanvaBgFile) inputCanvaBgFile.value = '';
   btnLogoAiFallback?.classList.add('hidden');
   btnLogoRestore?.classList.add('hidden');
-  btnRemoveBg.disabled = true;
+  if (btnRemoveBg) btnRemoveBg.disabled = true;
   setCanvaStatus('');
   if (canvaManualDetails) canvaManualDetails.open = false;
-  logoStatusHint.textContent = 'Al subir un logo con fondo sólido se recorta automáticamente al instante.';
+  if (logoStatusHint) logoStatusHint.textContent = 'Al subir un logo con fondo sólido se recorta automáticamente al instante.';
 }
 
 function hydrateFormFromRaffle(r) {
@@ -1301,6 +1322,10 @@ function hydrateFormFromRaffle(r) {
   inputDrawDate.value = r.draw_date ? String(r.draw_date).slice(0, 10) : '';
 
   const p = r.palette || {};
+  currentCanvaWidth = Number(p.canva_width) || 1080;
+  currentCanvaHeight = Number(p.canva_height) || 1920;
+  syncCanvaCalibratorBounds(currentCanvaWidth, currentCanvaHeight);
+
   applyThreeColorsToInputs(p);
   if (inputPhoneCountry) inputPhoneCountry.value = p.phone_country || '+57';
   if (inputMarkMode) inputMarkMode.value = p.mark_mode || 'emoji';
@@ -1309,7 +1334,7 @@ function hydrateFormFromRaffle(r) {
   if (inputPrizeSticker) inputPrizeSticker.checked = p.prize_sticker_outline !== false;
   if (inputCanvaTransparentFree) inputCanvaTransparentFree.checked = Boolean(p.canva_transparent_free_cells);
 
-  applyGridRectToSliders(p.grid_rect || DEFAULT_GRID_RECT);
+  applyGridRectToSliders(p.grid_rect || getCenteredDefaultGridRect(currentCanvaWidth, currentCanvaHeight));
   setDesignModeUI(p.design_mode === 'canva-custom' ? 'canva-custom' : 'ai-studio');
 
   if (r.logo_url) {
@@ -1347,6 +1372,8 @@ function buildCurrentPaletteFromForm(overrides = {}) {
     prize_sticker_outline: inputPrizeSticker ? inputPrizeSticker.checked : true,
     phone_country: inputPhoneCountry ? inputPhoneCountry.value : '+57',
     custom_bg_url: activeRaffle?.palette?.custom_bg_url || null,
+    canva_width: currentCanvaWidth,
+    canva_height: currentCanvaHeight,
     canva_transparent_free_cells: Boolean(inputCanvaTransparentFree?.checked),
     grid_rect: getGridRectFromSliders(),
     hide_watermark: Boolean(activeRaffle?.palette?.hide_watermark),
