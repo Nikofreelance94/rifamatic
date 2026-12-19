@@ -901,6 +901,41 @@ async function detectCanvaGridAndColors(source) {
   }
 }
 
+function getNormalizedCanvaDimensions(naturalW, naturalH) {
+  const baseW = 1080;
+  const ratio = naturalH && naturalW ? naturalH / naturalW : 16 / 9;
+  // Redondea a número par para evitar bordes borrosos en Canvas
+  const targetH = Math.max(540, Math.min(2400, Math.round((baseW * ratio) / 2) * 2));
+  return { width: baseW, height: targetH };
+}
+
+function syncCanvaCalibratorBounds(width = 1080, height = 1920) {
+  const dimLabel = document.getElementById('canva-dim-label');
+  const miniCanvas = document.getElementById('canva-mini-preview');
+  const sX = document.getElementById('slider-rect-x');
+  const sY = document.getElementById('slider-rect-y');
+  const sW = document.getElementById('slider-rect-w');
+  const sH = document.getElementById('slider-rect-h');
+
+  if (dimLabel) dimLabel.textContent = `Coordenadas sobre ${width}×${height} px`;
+
+  // Ajusta la mini vista previa a la proporción real (base 216 px de ancho)
+  if (miniCanvas) {
+    const miniW = 216;
+    const miniH = Math.round((miniW * height) / width);
+    miniCanvas.width = miniW;
+    miniCanvas.height = miniH;
+    miniCanvas.style.aspectRatio = `${width} / ${height}`;
+  }
+
+  // Recalcula los límites máximos de los 4 sliders
+  if (sX) sX.max = String(Math.max(0, width - 260));
+  if (sY) sY.max = String(Math.max(0, height - 260));
+  if (sW) sW.max = String(width);
+  if (sH) sH.max = String(height);
+}
+
+
 async function extractCanvaFrameColors(source, excludeRect) {
   try {
     const palette = await extractPaletteFromFrame(source, excludeRect);
