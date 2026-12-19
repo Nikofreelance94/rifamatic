@@ -713,11 +713,22 @@ input:focus, select:focus, textarea:focus {
 
 #canva-mini-preview {
   width: 180px;
+  max-width: 100%;
   height: auto;
-  aspect-ratio: 9 / 16;
   border-radius: 10px;
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
+}
+
+#post-canvas {
+  width: 100%;
+  max-width: 380px;
+  max-height: 75vh;
+  height: auto;
+  object-fit: contain;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  background: #0f172a;
 }
 
 @media (min-width: 600px) {
@@ -1040,15 +1051,6 @@ body.has-sticky-bar .public-main {
   background: #090e1a;
 }
 
-#post-canvas {
-  width: 100%;
-  max-width: 360px;
-  aspect-ratio: 9 / 16;
-  height: auto;
-  border-radius: 12px;
-  box-shadow: var(--shadow);
-  background: #0f172a;
-}
 
 .ai-copy-box {
   border-top: 1px solid var(--border);
