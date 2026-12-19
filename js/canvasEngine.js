@@ -66,14 +66,23 @@ export async function renderPost(mode, canvas, raffle, ticketsMap, options = {})
 
   // MODO CANVA
   if (palette.design_mode === 'canva-custom') {
-    const [, canvaBgImg, logoImg, twemojiImg, qrFactory, watermarkImg] = await Promise.all([
-      loadFontPreset(fontPreset.id),
-      loadImageCORS(palette.custom_bg_url),
-      loadImageCORS(raffle.logo_url),
-      loadImageCORS(twemojiUrl),
-      needsQr ? getQrGenerator() : Promise.resolve(null),
-      !palette.hide_watermark ? loadImageCORS(watermarkUrl) : Promise.resolve(null)
-    ]);
+   const isCanvaMode = palette.design_mode === 'canva-custom' && Boolean(canvaBgImg);
+
+let W = 1080;
+let H = 1920;
+
+if (isCanvaMode) {
+  // Prioriza la proporción real de la imagen cargada
+  const natW = canvaBgImg.naturalWidth || palette.canva_width || 1080;
+  const natH = canvaBgImg.naturalHeight || palette.canva_height || 1920;
+  W = 1080;
+  H = Math.max(540, Math.min(2400, Math.round((W * (natH / natW)) / 2) * 2));
+}
+
+canvas.width = W;
+canvas.height = H;
+canvas.style.aspectRatio = `${W} / ${H}`;
+
     const assets = { canvaBgImg, logoImg, twemojiImg, qrFactory };
     renderCanvaCustomPost(ctx, mode, template, raffle, palette, fontPreset, ticketsMap, assets, options);
     if (!palette.hide_watermark) {
