@@ -154,6 +154,25 @@ const btnResetGridRect = document.getElementById('btn-reset-grid-rect');
 const btnGoPostsPreview = document.getElementById('btn-go-posts-preview');
 const canvaMiniPreview = document.getElementById('canva-mini-preview');
 
+const dims = getNormalizedCanvaDimensions(img.naturalWidth, img.naturalHeight);
+
+// Guarda las dimensiones dentro del objeto palette / configuración de la rifa
+currentPalette.canva_width = dims.width;
+currentPalette.canva_height = dims.height;
+
+// Ajusta sliders y mini preview al nuevo formato
+syncCanvaCalibratorBounds(dims.width, dims.height);
+
+// Recalcula un recuadro inicial centrado que quepa dentro del nuevo alto
+const defaultGridSize = Math.min(dims.width - 80, dims.height - 160);
+currentGridRect = {
+  x: Math.round((dims.width - defaultGridSize) / 2),
+  y: Math.round((dims.height - defaultGridSize) / 2),
+  w: defaultGridSize,
+  h: defaultGridSize
+};
+
+
 const btnSaveRaffle = document.getElementById('btn-save-raffle');
 
 const postCanvas = document.getElementById('post-canvas');
