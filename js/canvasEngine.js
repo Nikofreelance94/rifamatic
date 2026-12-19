@@ -1,5 +1,5 @@
 import { formatCurrency, formatDrawDate } from './supabaseClient.js';
-import { resolveRaffleDesign, loadFontPreset, normalizeGridRect } from './templates.js';
+import { resolveRaffleDesign, loadFontPreset } from './templates.js';
 import { lightenHex, darkenHex, getRelativeLuminance, getContrastRatio, getBestTextOnBg } from './colorExtractor.js';
 
 const imageCache = new Map();
@@ -18,7 +18,11 @@ export function loadImageCORS(url) {
       resolve(img);
     };
     img.onerror = () => resolve(null);
-    const isLocalOrCdn = url.startsWith('blob:') || url.startsWith('./') || url.startsWith('/') || url.includes('cdn.jsdelivr.net');
+    const isLocalOrCdn =
+      url.startsWith('blob:') ||
+      url.startsWith('./') ||
+      url.startsWith('/') ||
+      url.includes('cdn.jsdelivr.net');
     const sep = url.includes('?') ? '&' : '?';
     img.src = isLocalOrCdn ? url : `${url}${sep}cors=1`;
   });
@@ -45,18 +49,33 @@ async function getQrGenerator() {
   return qrFactoryPromise;
 }
 
+function computeCanvaCanvasSize(img, palette) {
+  const W = 1080;
+  const natW = img?.naturalWidth || img?.width || Number(palette?.canva_width) || 1080;
+  const natH = img?.naturalHeight || img?.height || Number(palette?.canva_height) || 1920;
+  const ratio = natW > 0 && natH > 0 ? natH / natW : 16 / 9;
+  const H = Math.max(540, Math.min(2400, Math.round((W * ratio) / 2) * 2));
+  return { width: W, height: H };
+}
+
+function clampRectToBounds(rect, width, height) {
+  const defaultSize = Math.max(260, Math.round(Math.min(width - 80, height - 160, 1000) / 2) * 2);
+  const w = Math.max(260, Math.min(width, Number(rect?.w) || defaultSize));
+  const h = Math.max(260, Math.min(height, Number(rect?.h) || defaultSize));
+  const x = Math.max(0, Math.min(width - w, Number(rect?.x) ?? Math.round((width - w) / 2)));
+  const y = Math.max(0, Math.min(height - h, Number(rect?.y) ?? Math.round((height - h) / 2)));
+  return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+}
+
 export async function renderPost(mode, canvas, raffle, ticketsMap, options = {}) {
   const { template, palette, fontPreset } = resolveRaffleDesign(raffle);
   const ctx = canvas.getContext('2d');
-  canvas.width = template.width;
-  canvas.height = template.height;
 
   const twemojiUrl = (palette.mark_mode || 'emoji') === 'emoji'
     ? emojiToTwemojiUrl(raffle.cover_emoji || '🎟️')
     : null;
   const needsQr = mode === 'promo-qr';
 
-  // Elige logo claro u oscuro según el color real del borde inferior
   const bottomHex = palette.secondary || palette.bg || '#E2C530';
   const useLightWatermark =
     palette.design_mode === 'canva-custom' || getBestTextOnBg(bottomHex) === '#FFFFFF';
@@ -64,34 +83,37 @@ export async function renderPost(mode, canvas, raffle, ticketsMap, options = {})
     ? './assets/logo-mono-light.svg'
     : './assets/logo-mono-dark.svg';
 
-  // MODO CANVA
+  // MODO CANVA (adopta la relación de aspecto real de la imagen subida)
   if (palette.design_mode === 'canva-custom') {
-   const isCanvaMode = palette.design_mode === 'canva-custom' && Boolean(canvaBgImg);
+    const [, canvaBgImg, logoImg, twemojiImg, qrFactory, watermarkImg] = await Promise.all([
+      loadFontPreset(fontPreset.id),
+      loadImageCORS(palette.custom_bg_url),
+      loadImageCORS(raffle.logo_url),
+      loadImageCORS(twemojiUrl),
+      needsQr ? getQrGenerator() : Promise.resolve(null),
+      !palette.hide_watermark ? loadImageCORS(watermarkUrl) : Promise.resolve(null)
+    ]);
 
-let W = 1080;
-let H = 1920;
+    const { width: W, height: H } = computeCanvaCanvasSize(canvaBgImg, palette);
+    canvas.width = W;
+    canvas.height = H;
+    canvas.style.aspectRatio = `${W} / ${H}`;
 
-if (isCanvaMode) {
-  // Prioriza la proporción real de la imagen cargada
-  const natW = canvaBgImg.naturalWidth || palette.canva_width || 1080;
-  const natH = canvaBgImg.naturalHeight || palette.canva_height || 1920;
-  W = 1080;
-  H = Math.max(540, Math.min(2400, Math.round((W * (natH / natW)) / 2) * 2));
-}
-
-canvas.width = W;
-canvas.height = H;
-canvas.style.aspectRatio = `${W} / ${H}`;
-
+    const dynamicTemplate = { ...template, width: W, height: H };
     const assets = { canvaBgImg, logoImg, twemojiImg, qrFactory };
-    renderCanvaCustomPost(ctx, mode, template, raffle, palette, fontPreset, ticketsMap, assets, options);
+
+    renderCanvaCustomPost(ctx, mode, dynamicTemplate, raffle, palette, fontPreset, ticketsMap, assets, options);
     if (!palette.hide_watermark) {
-      drawViralWatermarkLeft(ctx, template, palette, fontPreset, true, watermarkImg);
+      drawViralWatermarkLeft(ctx, dynamicTemplate, palette, fontPreset, true, watermarkImg);
     }
     return;
   }
 
-  // MODO DISEÑO EDITORIAL AUTOMÁTICO
+  // MODO DISEÑO EDITORIAL AUTOMÁTICO (siempre 9:16 -> 1080x1920)
+  canvas.width = template.width;
+  canvas.height = template.height;
+  canvas.style.aspectRatio = `${template.width} / ${template.height}`;
+
   const [, prizeImg, logoImg, twemojiImg, qrFactory, watermarkImg] = await Promise.all([
     loadFontPreset(fontPreset.id),
     loadImageCORS(raffle.prize_image_url),
@@ -308,28 +330,44 @@ export async function renderReceiptCard(canvas, raffle, buyerName, paidNumbers =
 
 export async function renderCanvaCalibrationPreview(canvas, bgUrl, gridRect, transparentFree) {
   if (!canvas) return;
+  const img = await loadImageCORS(bgUrl);
+
+  const baseW = 1080;
+  let baseH = canvas.width > 0 ? Math.round((baseW * canvas.height) / canvas.width) : 1920;
+
+  if (img) {
+    const dims = computeCanvaCanvasSize(img, null);
+    baseH = dims.height;
+    const miniW = 216;
+    const miniH = Math.round((miniW * baseH) / baseW);
+    if (canvas.width !== miniW || canvas.height !== miniH) {
+      canvas.width = miniW;
+      canvas.height = miniH;
+    }
+    canvas.style.aspectRatio = `${baseW} / ${baseH}`;
+  }
+
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
-  const scaleX = w / 1080;
-  const scaleY = h / 1920;
+  const scaleX = w / baseW;
+  const scaleY = h / baseH;
 
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, w, h);
 
-  const img = await loadImageCORS(bgUrl);
   if (img) {
-    drawImageCover(ctx, img, 0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
   } else {
     ctx.fillStyle = '#94a3b8';
     ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Sube tu diseño Canva 9:16', w / 2, h / 2);
+    ctx.fillText('Sube tu diseño de Canva', w / 2, h / 2);
   }
 
-  const r = normalizeGridRect(gridRect);
+  const r = clampRectToBounds(gridRect, baseW, baseH);
   const rx = r.x * scaleX;
   const ry = r.y * scaleY;
   const rw = r.w * scaleX;
@@ -381,17 +419,17 @@ export function canvasToPngFile(canvas, filename) {
 }
 
 /* ============================================================================
- * MARCA DE CREACIÓN PEGADA A LA IZQUIERDA
+ * MARCA DE CREACIÓN PEGADA A LA IZQUIERDA (DINÁMICA SEGÚN ALTO DEL LIENZO)
  * ========================================================================== */
-function drawViralWatermarkLeft(ctx, _template, palette, fontPreset, isCanvaMode, watermarkImg = null) {
+function drawViralWatermarkLeft(ctx, template, palette, fontPreset, isCanvaMode, watermarkImg = null) {
+  const canvasH = template?.height || ctx.canvas.height || 1920;
   const x = 40;
-  const cy = 1886;
+  const cy = canvasH - 34;
 
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
 
-  // Respaldo automático a texto si el SVG no cargó
   if (!watermarkImg) {
     const fallbackLabel = 'Creado con Rifamatic';
     ctx.font = `600 22px ${fontPreset?.bodyFamily || 'system-ui, sans-serif'}`;
@@ -411,7 +449,6 @@ function drawViralWatermarkLeft(ctx, _template, palette, fontPreset, isCanvaMode
     return;
   }
 
-  // Cálculo proporcional del logotipo a 24 px de alto
   const prefix = 'Creado con';
   ctx.font = `600 18px ${fontPreset?.bodyFamily || 'system-ui, sans-serif'}`;
   const prefixW = ctx.measureText(prefix).width;
@@ -450,10 +487,11 @@ function drawViralWatermarkLeft(ctx, _template, palette, fontPreset, isCanvaMode
  * ========================================================================== */
 function renderCanvaCustomPost(ctx, mode, template, raffle, palette, fontPreset, ticketsMap, assets, options) {
   const { width, height } = template;
-  const rect = normalizeGridRect(palette.grid_rect);
+  const rect = clampRectToBounds(palette.grid_rect, width, height);
 
   if (assets.canvaBgImg) {
-    drawImageCover(ctx, assets.canvaBgImg, 0, 0, width, height);
+    // Dibuja la plantilla a proporción exacta sin recortes ni deformaciones
+    ctx.drawImage(assets.canvaBgImg, 0, 0, width, height);
   } else {
     ctx.fillStyle = palette.bg || '#1E293B';
     ctx.fillRect(0, 0, width, height);
@@ -461,7 +499,7 @@ function renderCanvaCustomPost(ctx, mode, template, raffle, palette, fontPreset,
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `700 36px ${fontPreset.bodyFamily}`;
-    ctx.fillText('Sube tu diseño base de Canva (1080×1920)', width / 2, 260);
+    ctx.fillText('Sube tu diseño base de Canva', width / 2, Math.round(height * 0.2));
   }
 
   if (mode === 'collection') {
@@ -1360,18 +1398,6 @@ function drawImageContain(ctx, img, x, y, maxW, maxH) {
   const drawW = img.width * ratio;
   const drawH = img.height * ratio;
   ctx.drawImage(img, x + (maxW - drawW) / 2, y + (maxH - drawH) / 2, drawW, drawH);
-}
-
-function drawImageCover(ctx, img, x, y, targetW, targetH) {
-  const ratio = Math.max(targetW / img.width, targetH / img.height);
-  const drawW = img.width * ratio;
-  const drawH = img.height * ratio;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, targetW, targetH);
-  ctx.clip();
-  ctx.drawImage(img, x + (targetW - drawW) / 2, y + (targetH - drawH) / 2, drawW, drawH);
-  ctx.restore();
 }
 
 function roundRect(ctx, x, y, w, h, r) {
