@@ -338,7 +338,7 @@
 
             <div id="canva-custom-fields" class="canva-panel stack-md hidden">
               <div class="upload-box">
-                <div class="upload-meta">
+                <div class="upload-meta"  >
                   <label for="input-canva-bg-file"><strong>Tu diseño base de Canva (9:16)</strong></label>
                   <p class="muted small">Al subir tu flyer vertical, la IA detecta automáticamente la grilla y los 3 colores del diseño.</p>
                   <input id="input-canva-bg-file" type="file" accept="image/png,image/jpeg,image/webp" />
@@ -351,6 +351,11 @@
                     </button>
                   </div>
                 </div>
+                <div class="row-between">
+  <span id="canva-dim-label" class="small muted">Coordenadas sobre 1080×1920 px</span>
+  <button id="btn-reset-grid-rect" type="button" class="btn btn-ghost btn-sm">Restablecer grilla</button>
+</div>
+
               </div>
 
               <div id="canva-ai-status" class="canva-status-banner hidden">
