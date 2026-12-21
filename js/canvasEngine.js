@@ -292,7 +292,7 @@ ctx.translate(cx + cw - 175, cy + ch - 210);
 if (paidStampImg) {
   const natW = paidStampImg.naturalWidth || paidStampImg.width || 334;
   const natH = paidStampImg.naturalHeight || paidStampImg.height || 179;
-  const stampW = 290;
+  const stampW = 630;
   const stampH = Math.round((natH / natW) * stampW);
   ctx.drawImage(paidStampImg, -stampW / 2, -stampH / 2, stampW, stampH);
 } else {
