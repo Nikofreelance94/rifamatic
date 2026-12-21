@@ -287,7 +287,7 @@ export async function renderReceiptCard(canvas, raffle, buyerName, paidNumbers =
 
  // Sello personalizado PAGADO (SVG ya inclinado)
 ctx.save();
-ctx.translate(cx + cw - 175, cy + ch - 210);
+ctx.translate(cx + cw - 275, cy + ch - 310);
 
 if (paidStampImg) {
   const natW = paidStampImg.naturalWidth || paidStampImg.width || 334;
