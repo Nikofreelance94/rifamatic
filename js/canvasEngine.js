@@ -149,11 +149,13 @@ export async function renderReceiptCard(canvas, raffle, buyerName, paidNumbers =
     ? './assets/logo-mono-light.svg'
     : './assets/logo-mono-dark.svg';
 
-  const [, logoImg, watermarkImg] = await Promise.all([
-    loadFontPreset(fontPreset.id),
-    loadImageCORS(raffle.logo_url),
-    !palette.hide_watermark ? loadImageCORS(receiptWatermarkUrl) : Promise.resolve(null)
-  ]);
+  const [, logoImg, watermarkImg, paidStampImg] = await Promise.all([
+  loadFontPreset(fontPreset.id),
+  loadImageCORS(raffle.logo_url),
+  !palette.hide_watermark ? loadImageCORS(receiptWatermarkUrl) : Promise.resolve(null),
+  loadImageCORS('./assets/sello-pagado.svg')
+]);
+
 
   const ctx = canvas.getContext('2d');
   const W = 1080;
@@ -283,9 +285,17 @@ export async function renderReceiptCard(canvas, raffle, buyerName, paidNumbers =
   ctx.fillStyle = hexWithAlpha(inkColor, 0.72);
   ctx.fillText(infoLine, W / 2, footY + 58);
 
-  // Sello rotado PAGADO ✓
-  ctx.save();
-  ctx.translate(cx + cw - 155, cy + ch - 215);
+ // Sello personalizado PAGADO (SVG ya inclinado)
+ctx.save();
+ctx.translate(cx + cw - 175, cy + ch - 210);
+
+if (paidStampImg) {
+  const natW = paidStampImg.naturalWidth || paidStampImg.width || 334;
+  const natH = paidStampImg.naturalHeight || paidStampImg.height || 179;
+  const stampW = 290;
+  const stampH = Math.round((natH / natW) * stampW);
+  ctx.drawImage(paidStampImg, -stampW / 2, -stampH / 2, stampW, stampH);
+} else {
   ctx.rotate((-14 * Math.PI) / 180);
   ctx.strokeStyle = '#059669';
   ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
@@ -297,9 +307,9 @@ export async function renderReceiptCard(canvas, raffle, buyerName, paidNumbers =
   ctx.fillStyle = '#047857';
   ctx.font = `800 38px ${fontPreset.displayFamily}`;
   ctx.fillText('PAGADO ✓', 0, 3);
-  ctx.restore();
+}
+ctx.restore();
 
-  ctx.restore();
 
   // Marca de agua única al pie izquierdo con logotipo SVG
   if (!palette.hide_watermark) {
