@@ -299,7 +299,7 @@ if (paidStampImg) {
   ctx.rotate((-14 * Math.PI) / 180);
   ctx.strokeStyle = '#059669';
   ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 10;
   roundRect(ctx, -125, -42, 250, 84, 16);
   ctx.fill();
   ctx.stroke();
