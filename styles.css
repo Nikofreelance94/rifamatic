@@ -1639,6 +1639,80 @@ body.has-sticky-bar .public-main {
 .public-cell.occupied .t-buyer {
   color: #fca5a5;
 }
+/* ============================================================================
+ * FASE 18: PULIDO 720PX, INPUTS DE ARCHIVO, CONTRASTE Y TOASTS
+ * ========================================================================== */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.file-upload-btn {
+  width: 100%;
+  margin-top: 0.35rem;
+  border-style: dashed;
+  border-color: rgba(255, 183, 3, 0.45);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.file-upload-btn:hover {
+  border-color: var(--primary);
+  background: rgba(255, 183, 3, 0.08);
+}
+
+/* Evita saltos huérfanos en 720px */
+.pill-badge,
+#btn-generate-copy {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* URL pública con puntos suspensivos limpios */
+#public-link-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mejor contraste en botones de acento (ej. Quitar fondo con IA) */
+.btn-accent {
+  background: #10B981;
+  color: #022C22;
+  font-weight: 700;
+}
+
+.btn-accent:disabled {
+  opacity: 0.45;
+  background: #1E3A34;
+  color: #94A3B8;
+  border: 1px solid var(--border);
+}
+
+/* Desplaza los toasts debajo del header fijo para no tapar "← Mis Rifas" */
+.toast-container {
+  top: 72px;
+  right: 0.85rem;
+  left: auto;
+  max-width: min(340px, calc(100vw - 1.7rem));
+}
+
+/* Aviso de café no obstructivo: aparece arriba debajo del header en lugar de tapar controles inferiores */
+.coffee-nudge {
+  top: 72px;
+  bottom: auto;
+  right: 0.85rem;
+  left: 0.85rem;
+  width: auto;
+  max-width: 420px;
+  margin-left: auto;
+}
 
 /* Responsive Desktop */
 @media (min-width: 768px) {
