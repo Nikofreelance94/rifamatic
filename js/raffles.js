@@ -745,7 +745,13 @@ function isRaffleFinished(raffle) {
 }
 
 function renderDashboard() {
+  const hasAnyRaffles = rafflesList.length > 0;
+  document.getElementById('btn-new-raffle')?.classList.toggle('hidden', !hasAnyRaffles);
+  document.getElementById('dashboard-filters')?.classList.toggle('hidden', !hasAnyRaffles);
+  document.getElementById('admin-support-section')?.classList.toggle('hidden', !hasAnyRaffles);
+
   rafflesGrid.innerHTML = '';
+  // ... resto de tu función igual
 
   const filtered = rafflesList.filter((r) => {
     const finished = isRaffleFinished(r);
