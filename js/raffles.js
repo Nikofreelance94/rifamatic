@@ -44,6 +44,8 @@ let isCollaboratorRole = false;
 let dashboardFilter = 'all';
 let activePostMode = 'sales';
 let activeDesignMode = 'ai-studio';
+let activeTabName = 'design';
+let hasUnsavedDesignChanges = false;
 let emojiPickerInitialized = false;
 
 let currentCanvaWidth = 1080;
@@ -155,6 +157,8 @@ const btnGoPostsPreview = document.getElementById('btn-go-posts-preview');
 const canvaMiniPreview = document.getElementById('canva-mini-preview');
 
 const btnSaveRaffle = document.getElementById('btn-save-raffle');
+const stickySaveBar = document.getElementById('design-sticky-save-bar');
+const btnStickySave = document.getElementById('btn-sticky-save-raffle');
 
 const postCanvas = document.getElementById('post-canvas');
 const btnDownloadPng = document.getElementById('btn-download-png');
@@ -165,26 +169,22 @@ const aiCopyOutput = document.getElementById('ai-copy-output');
 const btnCopyWhatsapp = document.getElementById('btn-copy-whatsapp');
 
 export function initRafflesModule() {
-  const stickySaveBar = document.getElementById('design-sticky-save-bar');
-const btnStickySave = document.getElementById('btn-sticky-save-raffle');
-
-raffleForm?.addEventListener('input', () => {
-  if (!isCollaboratorRole) stickySaveBar?.classList.remove('hidden');
-});
-raffleForm?.addEventListener('change', () => {
-  if (!isCollaboratorRole) stickySaveBar?.classList.remove('hidden');
-});
-btnStickySave?.addEventListener('click', () => raffleForm?.requestSubmit());
-
   initTicketsModule(() => {
     if (!document.getElementById('tab-posts').classList.contains('hidden')) {
       redrawCurrentPost();
     }
   });
 
+  raffleForm?.addEventListener('input', markDesignDirty);
+  raffleForm?.addEventListener('change', markDesignDirty);
+  btnStickySave?.addEventListener('click', () => raffleForm?.requestSubmit());
+
   document.getElementById('btn-new-raffle')?.addEventListener('click', createNewRaffle);
   document.getElementById('btn-empty-new-raffle')?.addEventListener('click', createNewRaffle);
-  btnBackDashboard?.addEventListener('click', () => loadUserRaffles(currentUser));
+  btnBackDashboard?.addEventListener('click', () => {
+    syncUrlState(null, null);
+    loadUserRaffles(currentUser);
+  });
   btnDuplicateRaffle?.addEventListener('click', duplicateActiveRaffle);
   btnDeleteRaffle?.addEventListener('click', deleteActiveRaffle);
 
@@ -229,7 +229,10 @@ btnStickySave?.addEventListener('click', () => raffleForm?.requestSubmit());
   });
 
   modeButtons.forEach((btn) => {
-    btn.addEventListener('click', () => setDesignModeUI(btn.dataset.designMode));
+    btn.addEventListener('click', () => {
+      setDesignModeUI(btn.dataset.designMode);
+      markDesignDirty();
+    });
   });
 
   inputCoverEmoji?.addEventListener('input', (e) => {
@@ -247,6 +250,7 @@ btnStickySave?.addEventListener('click', () => raffleForm?.requestSubmit());
   document.querySelectorAll('.emoji-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
       inputCoverEmoji.value = chip.dataset.emoji;
+      markDesignDirty();
     });
   });
 
@@ -415,7 +419,7 @@ btnStickySave?.addEventListener('click', () => raffleForm?.requestSubmit());
   btnDownloadPng?.addEventListener('click', async () => {
     if (!activeRaffle) return;
     await redrawCurrentPost();
-    const slug = (inputTitle.value.trim() || activeRaffle.title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const slug = (inputTitle.value.trim() || activeRaffle.title || 'rifa').toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const dimsTag = `${postCanvas.width}x${postCanvas.height}`;
     downloadCanvasPNG(postCanvas, `rifamatic-${slug}-${activePostMode}-${dimsTag}.png`);
     triggerCoffeeNudge('post');
@@ -433,6 +437,34 @@ btnStickySave?.addEventListener('click', () => raffleForm?.requestSubmit());
 }
 
 /* ============================================================================
+ * ESTADO DE GUARDADO STICKY Y PERSISTENCIA EN URL (FASE 16)
+ * ========================================================================== */
+
+function markDesignDirty() {
+  if (isCollaboratorRole || !activeRaffle) return;
+  hasUnsavedDesignChanges = true;
+  if (activeTabName === 'design') {
+    stickySaveBar?.classList.remove('hidden');
+  }
+}
+
+function clearDesignDirty() {
+  hasUnsavedDesignChanges = false;
+  stickySaveBar?.classList.add('hidden');
+}
+
+function syncUrlState(raffleId = null, tabName = null) {
+  const url = new URL(window.location.href);
+  if (raffleId) url.searchParams.set('raffle', raffleId);
+  else url.searchParams.delete('raffle');
+
+  if (raffleId && tabName) url.searchParams.set('tab', tabName);
+  else url.searchParams.delete('tab');
+
+  window.history.replaceState({}, '', url);
+}
+
+/* ============================================================================
  * ENLACE CON OPEN GRAPH, DUPLICAR RIFA Y COLABORADORES (FASE 15)
  * ========================================================================== */
 
@@ -446,7 +478,7 @@ function buildDirectReservationUrl(raffleId) {
 
 async function duplicateActiveRaffle() {
   if (!activeRaffle || isCollaboratorRole) return;
-  const confirmed = window.confirm(`¿Crear una copia de "${activeRaffle.title}" con todo su diseño y el tablero limpio (00–99)?`);
+  const confirmed = window.confirm(`¿Crear una copia de "${activeRaffle.title || 'esta rifa'}" con todo su diseño y el tablero limpio (00–99)?`);
   if (!confirmed) return;
 
   btnDuplicateRaffle.disabled = true;
@@ -457,7 +489,7 @@ async function duplicateActiveRaffle() {
       .insert({
         user_id: currentUser.id,
         organizer_email: currentUser.email,
-        title: `${activeRaffle.title} (Copia)`.slice(0, 44),
+        title: `${activeRaffle.title || 'Rifa'} (Copia)`.slice(0, 44),
         prize_name: activeRaffle.prize_name,
         prize_image_url: activeRaffle.prize_image_url,
         logo_url: activeRaffle.logo_url,
@@ -672,11 +704,18 @@ export function resetRafflesState() {
   rafflesList = [];
   activeRaffle = null;
   isCollaboratorRole = false;
+  clearDesignDirty();
 }
 
 export async function loadUserRaffles(user) {
   currentUser = user;
-  showDashboard();
+
+  // Lee la URL antes de mostrar el dashboard para recuperar la rifa/pestaña al recargar
+  const params = new URLSearchParams(window.location.search);
+  const savedRaffleId = params.get('raffle');
+  const savedTab = params.get('tab');
+
+  showDashboard(false);
 
   const { data, error } = await supabase
     .from('raffles')
@@ -690,6 +729,12 @@ export async function loadUserRaffles(user) {
 
   rafflesList = data || [];
   renderDashboard();
+
+  if (savedRaffleId && rafflesList.some((r) => r.id === savedRaffleId)) {
+    await openRaffleWorkspace(savedRaffleId, savedTab);
+  } else if (savedRaffleId) {
+    syncUrlState(null, null);
+  }
 }
 
 function isRaffleFinished(raffle) {
@@ -721,19 +766,22 @@ function renderDashboard() {
     const pct = Math.min(100, Math.round((paidCount / TOTAL_TICKETS) * 100));
     const isCollab = currentUser && raffle.user_id !== currentUser.id;
     const finished = isRaffleFinished(raffle);
+    const displayTitle = raffle.title?.trim() || 'Borrador sin título';
+    const displayPrize = raffle.prize_name?.trim() || 'Completa el premio y tu WhatsApp para activar el enlace.';
 
     const card = document.createElement('article');
     card.className = 'raffle-card';
     card.innerHTML = `
       <div class="raffle-card-head">
-        <h3>${raffle.cover_emoji} ${escapeHtml(raffle.title)}</h3>
+        <h3>${raffle.cover_emoji} ${escapeHtml(displayTitle)}</h3>
         <span class="small muted">${paidCount}/${TOTAL_TICKETS} pagadas</span>
       </div>
       <div class="card-badges">
         ${isCollab ? '<span class="role-badge collab">👥 Colaborador</span>' : ''}
+        ${isRaffleDraft(raffle) ? '<span class="role-badge finished">📝 Borrador</span>' : ''}
         ${finished ? '<span class="role-badge finished">🏁 Finalizada</span>' : '<span class="role-badge active">🟢 Activa</span>'}
       </div>
-      <p class="muted small" style="margin:0;">${escapeHtml(raffle.prize_name)}</p>
+      <p class="muted small" style="margin:0;">${escapeHtml(displayPrize)}</p>
       <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
       <div class="row-between small">
         <span>Recaudo: <strong>${formatCurrency(revenue)}</strong></span>
@@ -753,19 +801,18 @@ async function createNewRaffle() {
   const { data, error } = await supabase
     .from('raffles')
     .insert({
-   user_id: currentUser.id,
-   organizer_email: currentUser.email,
-   title: '',
-   prize_name: '',
-   ticket_price: 10000,
-   draw_date: `${futureDate}T12:00:00.000Z`,
-   lottery_info: '',
-   payment_info: '',
-   total_numbers: TOTAL_TICKETS,
-   cover_emoji: '🎟️',
-   palette: { ...MASTER_PALETTE_DEFAULTS, is_draft: true, grid_rect: { ...DEFAULT_GRID_RECT } }
- })
-
+      user_id: currentUser.id,
+      organizer_email: currentUser.email,
+      title: '',
+      prize_name: '',
+      ticket_price: 10000,
+      draw_date: `${futureDate}T12:00:00.000Z`,
+      lottery_info: '',
+      payment_info: '',
+      total_numbers: TOTAL_TICKETS,
+      cover_emoji: '🎟️',
+      palette: { ...MASTER_PALETTE_DEFAULTS, is_draft: true, grid_rect: { ...DEFAULT_GRID_RECT } }
+    })
     .select()
     .single();
 
@@ -774,11 +821,11 @@ async function createNewRaffle() {
     return;
   }
 
-  showToast('Rifa creada (tablero 00–99). Personaliza y guarda.');
-  await openRaffleWorkspace(data.id);
+  showToast('Borrador creado. Completa tus datos y guarda para activar el enlace.');
+  await openRaffleWorkspace(data.id, 'design');
 }
 
-async function openRaffleWorkspace(raffleId) {
+async function openRaffleWorkspace(raffleId, initialTab = null) {
   const { data, error } = await supabase
     .from('raffles')
     .select('*')
@@ -800,7 +847,13 @@ async function openRaffleWorkspace(raffleId) {
   dashboardView.classList.add('hidden');
   workspaceView.classList.remove('hidden');
   btnBackDashboard.classList.remove('hidden');
-  switchTab(isCollaboratorRole ? 'tickets' : 'design');
+
+  const validTabs = isCollaboratorRole ? ['tickets', 'posts'] : ['design', 'tickets', 'posts'];
+  const targetTab = validTabs.includes(initialTab)
+    ? initialTab
+    : (isCollaboratorRole ? 'tickets' : 'design');
+
+  switchTab(targetTab);
 }
 
 function applyRoleRestrictionsUI() {
@@ -883,6 +936,7 @@ async function openEmojiModal() {
     picker.addEventListener('emoji-click', (e) => {
       if (e.detail?.unicode) {
         inputCoverEmoji.value = e.detail.unicode;
+        markDesignDirty();
         closeEmojiModal();
       }
     });
@@ -908,6 +962,7 @@ function renderFallbackEmojiGallery() {
       b.textContent = emo;
       b.addEventListener('click', () => {
         inputCoverEmoji.value = emo;
+        markDesignDirty();
         closeEmojiModal();
       });
       grid.appendChild(b);
@@ -1013,12 +1068,11 @@ async function saveActiveRaffle(e) {
     inputTitle.focus();
     return;
   }
- if (!isCanva && (!prizeDesc || prizeDesc.length > 120)) {
-  showToast('Escribe una descripción del premio (máximo 120 caracteres).', 'warn');
-  inputPrizeName.focus();
-  return;
-}
-
+  if (!isCanva && (!prizeDesc || prizeDesc.length > 120)) {
+    showToast('Escribe una descripción del premio (máximo 120 caracteres).', 'warn');
+    inputPrizeName.focus();
+    return;
+  }
   if (phoneDigits.length !== 10) {
     showToast('El celular de Contacto y Pagos debe tener exactamente 10 dígitos.', 'warn');
     inputPaymentPhone.focus();
@@ -1032,6 +1086,7 @@ async function saveActiveRaffle(e) {
 
   btnSaveRaffle.disabled = true;
   btnSaveRaffle.textContent = '💾 Guardando...';
+  if (btnStickySave) btnStickySave.disabled = true;
 
   try {
     let logoUrl = activeRaffle.logo_url;
@@ -1053,7 +1108,7 @@ async function saveActiveRaffle(e) {
       cover_emoji: extractLastGrapheme(inputCoverEmoji.value) || '🎟️',
       logo_url: logoUrl,
       prize_image_url: prizeImageUrl,
-palette: buildCurrentPaletteFromForm({ custom_bg_url: customBgUrl, is_draft: false })
+      palette: buildCurrentPaletteFromForm({ custom_bg_url: customBgUrl, is_draft: false })
     };
 
     const { data, error } = await supabase
@@ -1074,6 +1129,7 @@ palette: buildCurrentPaletteFromForm({ custom_bg_url: customBgUrl, is_draft: fal
   } finally {
     btnSaveRaffle.disabled = false;
     btnSaveRaffle.textContent = '💾 Guardar cambios de la rifa';
+    if (btnStickySave) btnStickySave.disabled = false;
   }
 }
 
@@ -1118,7 +1174,6 @@ function updatePrizeCharCounter() {
   prizeCharCounter.textContent = `${len} / 120 caracteres`;
   if (len > 0 && len <= 120) prizeCharCounter.classList.add('valid');
 }
-
 
 function updatePhoneHint() {
   const digits = inputPaymentPhone.value.replace(/\D/g, '');
@@ -1310,7 +1365,7 @@ function clearPendingMedia() {
 }
 
 function hydrateFormFromRaffle(r) {
-  wsTitle.textContent = r.title;
+  wsTitle.textContent = r.title?.trim() || 'Borrador sin título';
   wsSubtitle.textContent = `Sorteo: ${formatDrawDate(r.draw_date)} • Boleta: ${formatCurrency(r.ticket_price)} • Tablero 00–99`;
 
   const shareUrl = buildPublicShareUrl(r.id);
@@ -1353,11 +1408,21 @@ function hydrateFormFromRaffle(r) {
     prizePreview.src = r.prize_image_url;
     prizePreview.classList.remove('hidden');
   } else prizePreview.classList.add('hidden');
+
+  syncPublicLinkVisibility(r);
+  clearDesignDirty();
 }
+
 function isRaffleDraft(r) {
   if (!r) return true;
   const phone = String(r.payment_info || '').replace(/\D/g, '');
-  return Boolean(r.palette?.is_draft) || !r.title?.trim() || !r.prize_name?.trim() || phone.length !== 10 || phone === '3000000000';
+  return (
+    Boolean(r.palette?.is_draft) ||
+    !r.title?.trim() ||
+    !r.prize_name?.trim() ||
+    phone.length !== 10 ||
+    phone === '3000000000'
+  );
 }
 
 function syncPublicLinkVisibility(r) {
@@ -1365,7 +1430,6 @@ function syncPublicLinkVisibility(r) {
   document.querySelector('.public-link-bar')?.classList.toggle('hidden', draft);
   document.getElementById('draft-link-notice')?.classList.toggle('hidden', !draft);
 }
-
 
 async function uploadAsset(blob, folderName) {
   const mime = blob.type || 'image/png';
@@ -1428,23 +1492,27 @@ function getLiveRaffleForCanvas() {
 
 async function deleteActiveRaffle() {
   if (!activeRaffle || isCollaboratorRole) return;
-  if (!window.confirm(`¿Eliminar definitivamente la rifa "${activeRaffle.title}" y todas sus boletas?`)) return;
+  if (!window.confirm(`¿Eliminar definitivamente la rifa "${activeRaffle.title || 'esta rifa'}" y todas sus boletas?`)) return;
   const { error } = await supabase.from('raffles').delete().eq('id', activeRaffle.id);
   if (error) {
     showToast(`Error al eliminar: ${error.message}`, 'error');
     return;
   }
   showToast('Rifa eliminada.');
+  syncUrlState(null, null);
   await loadUserRaffles(currentUser);
 }
 
-function showDashboard() {
+function showDashboard(clearUrl = true) {
   workspaceView.classList.add('hidden');
   btnBackDashboard.classList.add('hidden');
   dashboardView.classList.remove('hidden');
+  clearDesignDirty();
+  if (clearUrl) syncUrlState(null, null);
 }
 
 function switchTab(tabName) {
+  activeTabName = tabName;
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     const isActive = btn.dataset.tab === tabName;
     btn.classList.toggle('active', isActive);
@@ -1453,6 +1521,14 @@ function switchTab(tabName) {
   document.querySelectorAll('.tab-panel').forEach((panel) => {
     panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
   });
+
+  // Muestra la barra sticky de guardado solo en Diseño cuando hay cambios pendientes
+  if (stickySaveBar) {
+    const showSticky = tabName === 'design' && hasUnsavedDesignChanges && !isCollaboratorRole;
+    stickySaveBar.classList.toggle('hidden', !showSticky);
+  }
+
+  if (activeRaffle) syncUrlState(activeRaffle.id, tabName);
   if (tabName === 'posts') redrawCurrentPost();
 }
 
