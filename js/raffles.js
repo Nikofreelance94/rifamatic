@@ -165,6 +165,17 @@ const aiCopyOutput = document.getElementById('ai-copy-output');
 const btnCopyWhatsapp = document.getElementById('btn-copy-whatsapp');
 
 export function initRafflesModule() {
+  const stickySaveBar = document.getElementById('design-sticky-save-bar');
+const btnStickySave = document.getElementById('btn-sticky-save-raffle');
+
+raffleForm?.addEventListener('input', () => {
+  if (!isCollaboratorRole) stickySaveBar?.classList.remove('hidden');
+});
+raffleForm?.addEventListener('change', () => {
+  if (!isCollaboratorRole) stickySaveBar?.classList.remove('hidden');
+});
+btnStickySave?.addEventListener('click', () => raffleForm?.requestSubmit());
+
   initTicketsModule(() => {
     if (!document.getElementById('tab-posts').classList.contains('hidden')) {
       redrawCurrentPost();
@@ -742,18 +753,19 @@ async function createNewRaffle() {
   const { data, error } = await supabase
     .from('raffles')
     .insert({
-      user_id: currentUser.id,
-      organizer_email: currentUser.email,
-      title: 'Nueva Rifa',
-      prize_name: 'Gran premio especial listo para entregar al ganador oficial. Participa hoy mismo y asegura tus números favoritos.',
-      ticket_price: 10000,
-      draw_date: `${futureDate}T12:00:00.000Z`,
-      lottery_info: 'Dos últimas cifras Lotería de Boyacá',
-      payment_info: '3000000000',
-      total_numbers: TOTAL_TICKETS,
-      cover_emoji: '🎟️',
-      palette: { ...MASTER_PALETTE_DEFAULTS, grid_rect: { ...DEFAULT_GRID_RECT } }
-    })
+   user_id: currentUser.id,
+   organizer_email: currentUser.email,
+   title: '',
+   prize_name: '',
+   ticket_price: 10000,
+   draw_date: `${futureDate}T12:00:00.000Z`,
+   lottery_info: '',
+   payment_info: '',
+   total_numbers: TOTAL_TICKETS,
+   cover_emoji: '🎟️',
+   palette: { ...MASTER_PALETTE_DEFAULTS, is_draft: true, grid_rect: { ...DEFAULT_GRID_RECT } }
+ })
+
     .select()
     .single();
 
@@ -1001,11 +1013,12 @@ async function saveActiveRaffle(e) {
     inputTitle.focus();
     return;
   }
-  if (!isCanva && (prizeDesc.length < 100 || prizeDesc.length > 120)) {
-    showToast(`La descripción del premio debe tener entre 100 y 120 caracteres (tienes ${prizeDesc.length}).`, 'warn');
-    inputPrizeName.focus();
-    return;
-  }
+ if (!isCanva && (!prizeDesc || prizeDesc.length > 120)) {
+  showToast('Escribe una descripción del premio (máximo 120 caracteres).', 'warn');
+  inputPrizeName.focus();
+  return;
+}
+
   if (phoneDigits.length !== 10) {
     showToast('El celular de Contacto y Pagos debe tener exactamente 10 dígitos.', 'warn');
     inputPaymentPhone.focus();
@@ -1040,7 +1053,7 @@ async function saveActiveRaffle(e) {
       cover_emoji: extractLastGrapheme(inputCoverEmoji.value) || '🎟️',
       logo_url: logoUrl,
       prize_image_url: prizeImageUrl,
-      palette: buildCurrentPaletteFromForm({ custom_bg_url: customBgUrl })
+palette: buildCurrentPaletteFromForm({ custom_bg_url: customBgUrl, is_draft: false })
     };
 
     const { data, error } = await supabase
@@ -1102,16 +1115,10 @@ function extractLastGrapheme(str) {
 function updatePrizeCharCounter() {
   const len = inputPrizeName.value.length;
   prizeCharCounter.classList.remove('valid', 'warn');
-  if (len >= 100 && len <= 120) {
-    prizeCharCounter.textContent = `✅ ${len} / 120 caracteres · Ideal para 6 renglones equilibrados`;
-    prizeCharCounter.classList.add('valid');
-  } else if (len < 100) {
-    prizeCharCounter.textContent = `⚠️ ${len} / 120 caracteres · Faltan ${100 - len} para el rango ideal (100–120)`;
-    prizeCharCounter.classList.add('warn');
-  } else {
-    prizeCharCounter.textContent = `${len} / 120 caracteres`;
-  }
+  prizeCharCounter.textContent = `${len} / 120 caracteres`;
+  if (len > 0 && len <= 120) prizeCharCounter.classList.add('valid');
 }
+
 
 function updatePhoneHint() {
   const digits = inputPaymentPhone.value.replace(/\D/g, '');
@@ -1347,6 +1354,18 @@ function hydrateFormFromRaffle(r) {
     prizePreview.classList.remove('hidden');
   } else prizePreview.classList.add('hidden');
 }
+function isRaffleDraft(r) {
+  if (!r) return true;
+  const phone = String(r.payment_info || '').replace(/\D/g, '');
+  return Boolean(r.palette?.is_draft) || !r.title?.trim() || !r.prize_name?.trim() || phone.length !== 10 || phone === '3000000000';
+}
+
+function syncPublicLinkVisibility(r) {
+  const draft = isRaffleDraft(r);
+  document.querySelector('.public-link-bar')?.classList.toggle('hidden', draft);
+  document.getElementById('draft-link-notice')?.classList.toggle('hidden', !draft);
+}
+
 
 async function uploadAsset(blob, folderName) {
   const mime = blob.type || 'image/png';
