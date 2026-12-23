@@ -42,6 +42,9 @@ const modalIsPaid = document.getElementById('modal-is-paid');
 const btnRelease = document.getElementById('btn-release-ticket');
 const btnSendReceipt = document.getElementById('btn-send-receipt');
 const btnCloseModal = document.getElementById('btn-close-modal');
+const btnDoneModal = document.getElementById('btn-done-modal');
+const paidConfirmationBox = document.getElementById('modal-paid-confirmation');
+let isCurrentModalSavedPaid = false;
 
 // Modal Pendientes por cobrar (agrupado por comprador)
 const pendingModal = document.getElementById('pending-buyers-modal');
@@ -84,7 +87,7 @@ export function initTicketsModule(onChange) {
       renderTicketsGrid();
     }
   });
-
+btnDoneModal?.addEventListener('click', closeTicketModal);
   btnMultiClear?.addEventListener('click', exitMultiSelectMode);
   btnMultiAssign?.addEventListener('click', openBatchTicketModal);
   btnMultiRelease?.addEventListener('click', releaseSelectedTicketsBatch);
@@ -98,8 +101,15 @@ export function initTicketsModule(onChange) {
   });
 
   // Botón Comprobante digital PNG
-  modalIsPaid.addEventListener('change', updateReceiptButtonVisibility);
-  modalBuyerName.addEventListener('input', updateReceiptButtonVisibility);
+ modalIsPaid.addEventListener('change', () => {
+  isCurrentModalSavedPaid = false;
+  updateReceiptButtonVisibility();
+});
+modalBuyerName.addEventListener('input', () => {
+  isCurrentModalSavedPaid = false;
+  updateReceiptButtonVisibility();
+});
+
   btnSendReceipt?.addEventListener('click', sendDigitalReceiptForCurrentModal);
 
   btnCloseModal.addEventListener('click', closeTicketModal);
@@ -308,10 +318,12 @@ function openPendingBuyersModal() {
  * ========================================================================== */
 
 function updateReceiptButtonVisibility() {
-  if (!btnSendReceipt) return;
-  const hasName = modalBuyerName.value.trim().length > 0;
-  btnSendReceipt.classList.toggle('hidden', !(modalIsPaid.checked && hasName));
+  const showReceipt = Boolean(isCurrentModalSavedPaid && modalIsPaid.checked && modalBuyerName.value.trim().length > 0);
+  btnSendReceipt?.classList.toggle('hidden', !showReceipt);
+  btnDoneModal?.classList.toggle('hidden', !showReceipt);
+  paidConfirmationBox?.classList.toggle('hidden', !showReceipt);
 }
+
 
 async function sendDigitalReceiptForCurrentModal() {
   if (!currentRaffle) return;
@@ -571,6 +583,7 @@ function renderTicketsGrid() {
 }
 
 function openSingleTicketModal(num) {
+  isCurrentModalSavedPaid = Boolean(ticket?.is_paid)
   batchNumbersInModal = null;
   const ticket = ticketsMap.get(num);
   modalTitle.textContent = `Boleta #${String(num).padStart(2, '0')}`;
@@ -582,7 +595,10 @@ function openSingleTicketModal(num) {
   btnRelease.classList.toggle('hidden', !ticket);
   updateReceiptButtonVisibility();
   modal.classList.remove('hidden');
+  if (window.matchMedia('(min-width: 768px)').matches) {
   modalBuyerName.focus();
+}
+
 }
 
 function closeTicketModal() {
