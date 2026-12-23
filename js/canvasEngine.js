@@ -1346,7 +1346,8 @@ function drawBalancedDescription(ctx, rawText, descCfg, fontPreset) {
   if (!clean) return;
   const maxLines = descCfg.maxLines || 6;
   const maxWidth = descCfg.maxWidth || 522;
-  let fontSize = descCfg.fontSize || 36;
+  // Escala hacia arriba si el usuario escribió una descripción corta
+  let fontSize = clean.length <= 35 ? 48 : clean.length <= 65 ? 42 : (descCfg.fontSize || 36);
   const minFontSize = descCfg.minFontSize || 26;
   const hasManualBreaks = clean.includes('\n');
   let lines = [];
@@ -1368,7 +1369,7 @@ function drawBalancedDescription(ctx, rawText, descCfg, fontPreset) {
   }
 
   const finalLines = lines.slice(0, maxLines);
-  const lineHeight = Math.round(fontSize * 1.14);
+  const lineHeight = Math.round(fontSize * 1.16);
   finalLines.forEach((line, idx) => ctx.fillText(line, descCfg.x, descCfg.y + idx * lineHeight));
 }
 
