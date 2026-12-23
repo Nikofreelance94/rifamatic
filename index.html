@@ -130,6 +130,9 @@
 
     <!-- VISTA 2: DASHBOARD -->
     <section id="dashboard-view" class="container">
+
+        <div id="dashboard-filters" class="filter-group" style="margin-bottom: 1rem;" role="group" aria-label="Filtrar rifas">
+
       <div class="section-header">
         <div>
           <h2>Mis Rifas</h2>
@@ -137,6 +140,7 @@
         </div>
         <button id="btn-new-raffle" type="button" class="btn btn-primary">+ Nueva Rifa</button>
       </div>
+<section id="admin-support-section" class="container admin-support-wrap hidden">
 
       <div class="filter-group" style="margin-bottom: 1rem;" role="group" aria-label="Filtrar rifas">
         <button type="button" class="filter-btn dash-filter-btn active" data-dash-filter="all">Todas</button>
@@ -272,18 +276,17 @@
               </div>
               <span class="advanced-chevron" aria-hidden="true">▾</span>
             </summary>
+<div class="mode-switcher" role="radiogroup" aria-label="Modo de diseño de plantilla">
+  <button type="button" class="mode-option active" data-design-mode="ai-studio">
+    <strong>✨ Estilo automático Rifamatic</strong>
+    <span class="small">Fondo, colores y afiche listos al instante</span>
+  </button>
+  <button type="button" class="mode-option" data-design-mode="canva-custom">
+    <strong>🎨 Usar mi propio diseño de Canva</strong>
+    <span class="small">Sube tu imagen y ubicamos la tabla de números</span>
+  </button>
+</div>
 
-            <div class="stack-md" style="margin-top: 1rem;">
-              <div class="mode-switcher" role="radiogroup" aria-label="Modo de diseño de plantilla">
-                <button type="button" class="mode-option active" data-design-mode="ai-studio">
-                  <strong>✨ Diseño Editorial Rifamatic</strong>
-                  <span class="small">Atmósferas 2D, sticker y paleta automática</span>
-                </button>
-                <button type="button" class="mode-option" data-design-mode="canva-custom">
-                  <strong>🎨 Trae tu diseño de Canva</strong>
-                  <span class="small">Detección IA de grilla + colores del marco</span>
-                </button>
-              </div>
 
               <div id="ai-studio-fields" class="stack-md">
                 <div class="upload-box">
