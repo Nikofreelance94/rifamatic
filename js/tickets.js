@@ -14,6 +14,7 @@ let onTicketsChangedCallback = null;
 let multiSelectActive = false;
 const selectedNumbers = new Set();
 let batchNumbersInModal = null;
+let isCurrentModalSavedPaid = false;
 
 const ticketsGrid = document.getElementById('tickets-grid');
 const statAvailable = document.getElementById('stat-available');
@@ -41,12 +42,11 @@ const modalBuyerContact = document.getElementById('modal-buyer-contact');
 const modalIsPaid = document.getElementById('modal-is-paid');
 const btnRelease = document.getElementById('btn-release-ticket');
 const btnSendReceipt = document.getElementById('btn-send-receipt');
-const btnCloseModal = document.getElementById('btn-close-modal');
 const btnDoneModal = document.getElementById('btn-done-modal');
 const paidConfirmationBox = document.getElementById('modal-paid-confirmation');
-let isCurrentModalSavedPaid = false;
+const btnCloseModal = document.getElementById('btn-close-modal');
 
-// Modal Pendientes por cobrar (agrupado por comprador)
+// Modal Apartadas por cobrar (agrupado por comprador)
 const pendingModal = document.getElementById('pending-buyers-modal');
 const btnClosePendingModal = document.getElementById('btn-close-pending-modal');
 const pendingBuyersList = document.getElementById('pending-buyers-list');
@@ -64,16 +64,17 @@ export function initTicketsModule(onChange) {
   if (listenersBound) return;
   listenersBound = true;
 
-  document.querySelectorAll('.filter-btn').forEach((btn) => {
+  const ticketFilterBtns = document.querySelectorAll('#tab-tickets .filter-btn');
+  ticketFilterBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+      ticketFilterBtns.forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       activeFilter = btn.dataset.filter;
       renderTicketsGrid();
     });
   });
 
-  searchInput.addEventListener('input', (e) => {
+  searchInput?.addEventListener('input', (e) => {
     searchTerm = e.target.value.trim().toLowerCase();
     renderTicketsGrid();
   });
@@ -87,37 +88,37 @@ export function initTicketsModule(onChange) {
       renderTicketsGrid();
     }
   });
-btnDoneModal?.addEventListener('click', closeTicketModal);
+
   btnMultiClear?.addEventListener('click', exitMultiSelectMode);
   btnMultiAssign?.addEventListener('click', openBatchTicketModal);
   btnMultiRelease?.addEventListener('click', releaseSelectedTicketsBatch);
   btnCopyAvailable?.addEventListener('click', copyAvailableTickets);
 
-  // Modal Pendientes por cobrar agrupados
+  // Modal Apartadas por cobrar agrupadas
   btnOpenPendingBuyers?.addEventListener('click', openPendingBuyersModal);
   btnClosePendingModal?.addEventListener('click', () => pendingModal.classList.add('hidden'));
   pendingModal?.addEventListener('click', (e) => {
     if (e.target === pendingModal) pendingModal.classList.add('hidden');
   });
 
-  // Botón Comprobante digital PNG
- modalIsPaid.addEventListener('change', () => {
-  isCurrentModalSavedPaid = false;
-  updateReceiptButtonVisibility();
-});
-modalBuyerName.addEventListener('input', () => {
-  isCurrentModalSavedPaid = false;
-  updateReceiptButtonVisibility();
-});
-
+  // Botón Comprobante digital PNG (solo visible tras guardar como pagada)
+  modalIsPaid?.addEventListener('change', () => {
+    isCurrentModalSavedPaid = false;
+    updateReceiptButtonVisibility();
+  });
+  modalBuyerName?.addEventListener('input', () => {
+    isCurrentModalSavedPaid = false;
+    updateReceiptButtonVisibility();
+  });
   btnSendReceipt?.addEventListener('click', sendDigitalReceiptForCurrentModal);
+  btnDoneModal?.addEventListener('click', closeTicketModal);
 
-  btnCloseModal.addEventListener('click', closeTicketModal);
-  modal.addEventListener('click', (e) => {
+  btnCloseModal?.addEventListener('click', closeTicketModal);
+  modal?.addEventListener('click', (e) => {
     if (e.target === modal) closeTicketModal();
   });
 
-  modalForm.addEventListener('submit', async (e) => {
+  modalForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!currentRaffle) return;
 
@@ -160,6 +161,7 @@ modalBuyerName.addEventListener('input', () => {
 
     if (isPaid) {
       batchNumbersInModal = isBatch ? targetNums : null;
+      isCurrentModalSavedPaid = true;
       updateReceiptButtonVisibility();
       showToast('✅ Guardado como PAGADO. Pulsa "🎟️ Enviar comprobante" para compartirlo.');
     } else {
@@ -168,7 +170,7 @@ modalBuyerName.addEventListener('input', () => {
     }
   });
 
-  btnRelease.addEventListener('click', async () => {
+  btnRelease?.addEventListener('click', async () => {
     if (!currentRaffle) return;
     const ticketNumber = Number(modalNumberInput.value);
     const existing = ticketsMap.get(ticketNumber);
@@ -187,7 +189,7 @@ modalBuyerName.addEventListener('input', () => {
     if (onTicketsChangedCallback) onTicketsChangedCallback(ticketsMap);
   });
 
-  btnSaveWinner.addEventListener('click', async () => {
+  btnSaveWinner?.addEventListener('click', async () => {
     if (!currentRaffle || isCollaboratorView) return;
     const raw = winnerInput.value.trim();
     const winnerNumber = raw === '' ? null : Number(raw);
@@ -314,16 +316,19 @@ function openPendingBuyersModal() {
 }
 
 /* ============================================================================
- * COMPROBANTE DIGITAL PNG (FASE 15)
+ * COMPROBANTE DIGITAL PNG (FASE 15 + FASE 17)
  * ========================================================================== */
 
 function updateReceiptButtonVisibility() {
-  const showReceipt = Boolean(isCurrentModalSavedPaid && modalIsPaid.checked && modalBuyerName.value.trim().length > 0);
+  const showReceipt = Boolean(
+    isCurrentModalSavedPaid &&
+    modalIsPaid?.checked &&
+    modalBuyerName?.value.trim().length > 0
+  );
   btnSendReceipt?.classList.toggle('hidden', !showReceipt);
   btnDoneModal?.classList.toggle('hidden', !showReceipt);
   paidConfirmationBox?.classList.toggle('hidden', !showReceipt);
 }
-
 
 async function sendDigitalReceiptForCurrentModal() {
   if (!currentRaffle) return;
@@ -431,6 +436,7 @@ function openBatchTicketModal() {
   if (selectedNumbers.size === 0) return;
   const sorted = Array.from(selectedNumbers).sort((a, b) => a - b);
   batchNumbersInModal = sorted;
+  isCurrentModalSavedPaid = false;
 
   const previewList = sorted.slice(0, 6).map((n) => `#${String(n).padStart(2, '0')}`).join(', ');
   const suffix = sorted.length > 6 ? ` +${sorted.length - 6}` : '';
@@ -444,7 +450,10 @@ function openBatchTicketModal() {
   btnRelease.classList.add('hidden');
   updateReceiptButtonVisibility();
   modal.classList.remove('hidden');
-  modalBuyerName.focus();
+
+  if (window.matchMedia('(min-width: 768px)').matches) {
+    modalBuyerName.focus();
+  }
 }
 
 async function releaseSelectedTicketsBatch() {
@@ -545,7 +554,7 @@ function updateWinnerPreview() {
   const numStr = String(num).padStart(2, '0');
   winnerPreviewName.textContent = !ticket
     ? `Número #${numStr} no fue vendido (disponible).`
-    : `#${numStr} — ${ticket.buyer_name} (${ticket.is_paid ? 'PAGADO ✅' : 'PENDIENTE DE PAGO ⚠️'})`;
+    : `#${numStr} — ${ticket.buyer_name} (${ticket.is_paid ? 'PAGADO ✅' : 'APARTADA SIN PAGAR ⚠️'})`;
 }
 
 function renderTicketsGrid() {
@@ -583,9 +592,10 @@ function renderTicketsGrid() {
 }
 
 function openSingleTicketModal(num) {
-  isCurrentModalSavedPaid = Boolean(ticket?.is_paid)
   batchNumbersInModal = null;
   const ticket = ticketsMap.get(num);
+  isCurrentModalSavedPaid = Boolean(ticket?.is_paid);
+
   modalTitle.textContent = `Boleta #${String(num).padStart(2, '0')}`;
   modalNumberInput.value = num;
   modalBuyerName.value = ticket?.buyer_name || '';
@@ -595,14 +605,15 @@ function openSingleTicketModal(num) {
   btnRelease.classList.toggle('hidden', !ticket);
   updateReceiptButtonVisibility();
   modal.classList.remove('hidden');
-  if (window.matchMedia('(min-width: 768px)').matches) {
-  modalBuyerName.focus();
-}
 
+  if (window.matchMedia('(min-width: 768px)').matches) {
+    modalBuyerName.focus();
+  }
 }
 
 function closeTicketModal() {
   batchNumbersInModal = null;
+  isCurrentModalSavedPaid = false;
   modal.classList.add('hidden');
 }
 
