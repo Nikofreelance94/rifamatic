@@ -450,7 +450,7 @@
 
       </div>
 
-      <!-- PESTAÑA 2: PANEL DE BOLETAS Y PAGOS -->
+            <!-- PESTAÑA 2: PANEL DE BOLETAS Y PAGOS -->
       <div id="tab-tickets" class="tab-panel hidden">
         <div class="metrics-grid">
           <div class="metric-card">
@@ -458,7 +458,7 @@
             <strong id="stat-available" class="metric-value">100</strong>
           </div>
           <div class="metric-card metric-pending">
-            <span class="metric-label">Apartadas sin pagar</span>
+            <span class="metric-label">Apartadas</span>
             <strong id="stat-pending" class="metric-value">0</strong>
           </div>
           <div class="metric-card metric-paid">
@@ -471,12 +471,12 @@
           </div>
         </div>
 
-        <div class="toolbar card">
+        <div class="toolbar card toolbar-compact">
           <div class="filter-group" role="group" aria-label="Filtrar boletas">
-            <button type="button" class="filter-btn active" data-filter="all">Todos</button>
+            <button type="button" class="filter-btn active" data-filter="all">Todas</button>
             <button type="button" class="filter-btn" data-filter="available">Disponibles</button>
-            <button type="button" class="filter-btn" data-filter="pending">Pendientes</button>
-            <button type="button" class="filter-btn" data-filter="paid">Pagados</button>
+            <button type="button" class="filter-btn" data-filter="pending">Apartadas</button>
+            <button type="button" class="filter-btn" data-filter="paid">Pagadas</button>
           </div>
 
           <div class="toolbar-actions">
@@ -487,23 +487,31 @@
               📋 Copiar disponibles
             </button>
             <button id="btn-open-pending-buyers" type="button" class="btn btn-primary btn-sm">
-              💸 Pendientes por cobrar
+              💸 Apartadas por cobrar
             </button>
             <input id="ticket-search" type="search" class="search-input" placeholder="Buscar número o comprador..." />
           </div>
         </div>
 
-        <div class="winner-bar card">
+        <div class="admin-grid-legend small muted" aria-label="Leyenda de estados">
+          <span><i class="legend-dot free"></i> Disponible</span>
+          <span><i class="legend-dot admin-pending"></i> ⏳ Apartada</span>
+          <span><i class="legend-dot admin-paid"></i> ✅ Pagada</span>
+        </div>
+
+        <div id="tickets-grid" class="tickets-grid" aria-label="Grilla interactiva de números"></div>
+
+        <!-- Número ganador movido debajo del tablero -->
+        <div class="winner-bar card" style="margin-top: 1.25rem;">
           <div class="winner-left">
             <label for="input-winner-number"><strong>🏆 Número ganador oficial:</strong></label>
-            <input id="input-winner-number" type="number" min="0" max="99" placeholder="Ej. 42" class="winner-input" />
+            <input id="input-winner-number" type="number" inputmode="numeric" min="0" max="99" placeholder="Ej. 42" class="winner-input" />
             <button id="btn-save-winner" type="button" class="btn btn-accent btn-sm">Guardar ganador</button>
           </div>
           <span id="winner-preview-name" class="muted small">Sin ganador asignado</span>
         </div>
-
-        <div id="tickets-grid" class="tickets-grid" aria-label="Grilla interactiva de números"></div>
       </div>
+
 
         <!-- PESTAÑA 3: GENERADOR DE POSTS CANVAS -->
       <div id="tab-posts" class="tab-panel hidden">
@@ -581,6 +589,7 @@
   </footer>
 
   <!-- MODAL PARA EDITAR UNA O VARIAS BOLETAS -->
+    <!-- MODAL PARA EDITAR UNA O VARIAS BOLETAS -->
   <div id="ticket-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-ticket-title">
     <div class="modal-card">
       <div class="row-between">
@@ -598,7 +607,7 @@
 
         <div class="field">
           <label for="modal-buyer-contact">WhatsApp o contacto (opcional)</label>
-          <input id="modal-buyer-contact" type="text" placeholder="Ej. 310 555 1234" />
+          <input id="modal-buyer-contact" type="tel" inputmode="tel" placeholder="Ej. 310 555 1234" />
         </div>
 
         <label class="checkbox-row">
@@ -606,14 +615,21 @@
           <span><strong>Boleta pagada</strong> (desmarca si solo está apartada)</span>
         </label>
 
+        <!-- Paso de confirmación visible solo después de guardar como pagada -->
+        <div id="modal-paid-confirmation" class="paid-confirmation-box hidden">
+          <span class="small">✅ <strong>¡Guardada como pagada!</strong> Ya puedes enviar el comprobante.</span>
+        </div>
+
         <div class="modal-actions">
           <button id="btn-release-ticket" type="button" class="btn btn-danger btn-sm hidden">Liberar número</button>
           <button id="btn-send-receipt" type="button" class="btn btn-accent btn-sm hidden">🎟️ Enviar comprobante</button>
-          <button type="submit" class="btn btn-primary btn-sm">Guardar boleta</button>
+          <button id="btn-done-modal" type="button" class="btn btn-outline btn-sm hidden">Listo / Cerrar</button>
+          <button id="btn-save-ticket" type="submit" class="btn btn-primary btn-sm">Guardar boleta</button>
         </div>
       </form>
     </div>
   </div>
+
 
   <!-- MODAL CATÁLOGO COMPLETO DE EMOJIS -->
   <div id="emoji-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="emoji-modal-title">
