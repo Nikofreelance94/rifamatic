@@ -11,13 +11,13 @@
   <meta name="author" content="Nikofreelance" />
   <link rel="canonical" href="https://rifamatic.nikofreelance.app/" />
 
-  <!-- Open Graph / WhatsApp / Redes (SEM y tráfico compartido) -->
+  <!-- Open Graph / WhatsApp / Redes -->
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_CO" />
   <meta property="og:site_name" content="Rifamatic" />
   <meta property="og:url" content="https://rifamatic.nikofreelance.app/" />
   <meta property="og:title" content="Rifamatic — Crea y Gestiona Rifas Virtuales por WhatsApp" />
-  <meta property="og:description" content="Tablero del 00 al 99, control de pagos, comprobantes digitales y posts 9:16 listos para vender tus boletas más rápido." />
+  <meta property="og:description" content="Tablero del 00 al 99, control de pagos, comprobantes digitales y posts listos para vender tus boletas más rápido." />
   <meta property="og:image" content="https://rifamatic.nikofreelance.app/assets/og-default.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -26,7 +26,7 @@
   <meta name="twitter:description" content="Administra rifas virtuales del 00 al 99, controla pagos y genera posts profesionales en PNG." />
   <meta name="twitter:image" content="https://rifamatic.nikofreelance.app/assets/og-default.png" />
 
-  <!-- PWA e íconos (sin conflictos de caché ni emojis) -->
+  <!-- PWA e íconos -->
   <meta name="theme-color" content="#0F172A" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=2" />
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png?v=2" />
@@ -69,17 +69,18 @@
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <!-- Loader global neutro (evita mostrar el login difuminado al recargar) -->
   <div id="app-loader" class="app-loader" aria-live="polite" aria-label="Cargando Rifamatic">
     <div id="global-loader-lottie" class="loader-lottie hidden"></div>
-    <img id="global-loader-fallback" src="/assets/isotipo.svg" alt="Cargando Rifamatic" class="loader-fallback" />
+    <img id="global-loader-fallback" src="/assets/isotipo.svg" alt="Cargando Rifamatic" class="loader-fallback" decoding="async" />
   </div>
 
-  <!-- VISTA 1: AUTENTICACIÓN -->  
+  <!-- VISTA 1: AUTENTICACIÓN -->
   <main id="auth-view" class="auth-shell hidden">
     <section class="auth-card">
       <div class="brand-mark-vertical">
         <div id="auth-isologo-intro" class="auth-lottie-box hidden" aria-label="Rifamatic"></div>
-        <img id="auth-logo-fallback" src="./assets/logo-vertical.svg" alt="Rifamatic" class="auth-logo-fallback" />
+        <img id="auth-logo-fallback" src="./assets/logo-vertical.svg" alt="Rifamatic" class="auth-logo-fallback" decoding="async" />
         <p class="muted small">Tu taller digital de rifas virtuales</p>
       </div>
 
@@ -118,8 +119,8 @@
           class="brand-inline brand-home-link"
           aria-label="Ir al inicio de Rifamatic"
         >
-          <img src="./assets/logo-horizontal.svg" alt="Rifamatic" class="topbar-logo-full" />
-          <img src="./assets/isotipo.svg" alt="Rifamatic" class="topbar-logo-iso" />
+          <img src="./assets/logo-horizontal.svg" alt="Rifamatic" class="topbar-logo-full" decoding="async" />
+          <img src="./assets/isotipo.svg" alt="Rifamatic" class="topbar-logo-iso" decoding="async" />
         </a>
       </div>
       <div class="topbar-right">
@@ -130,19 +131,15 @@
 
     <!-- VISTA 2: DASHBOARD -->
     <section id="dashboard-view" class="container">
-
-        <div id="dashboard-filters" class="filter-group" style="margin-bottom: 1rem;" role="group" aria-label="Filtrar rifas">
-
       <div class="section-header">
         <div>
           <h2>Mis Rifas</h2>
           <p class="muted">Administra tus sorteos activos, pagos y piezas gráficas.</p>
         </div>
-        <button id="btn-new-raffle" type="button" class="btn btn-primary">+ Nueva Rifa</button>
+        <button id="btn-new-raffle" type="button" class="btn btn-primary hidden">+ Nueva Rifa</button>
       </div>
-<section id="admin-support-section" class="container admin-support-wrap hidden">
 
-      <div class="filter-group" style="margin-bottom: 1rem;" role="group" aria-label="Filtrar rifas">
+      <div id="dashboard-filters" class="filter-group hidden" style="margin-bottom: 1rem;" role="group" aria-label="Filtrar rifas">
         <button type="button" class="filter-btn dash-filter-btn active" data-dash-filter="all">Todas</button>
         <button type="button" class="filter-btn dash-filter-btn" data-dash-filter="active">🟢 Activas</button>
         <button type="button" class="filter-btn dash-filter-btn" data-dash-filter="finished">🏁 Finalizadas</button>
@@ -151,7 +148,7 @@
       <div id="raffles-grid" class="raffles-grid"></div>
 
       <div id="raffles-empty" class="empty-state hidden">
-        <img src="./assets/empty-raffles.svg" alt="Sin rifas todavía" class="empty-illustration" width="260" height="178" />
+        <img src="./assets/empty-raffles.svg" alt="Sin rifas todavía" class="empty-illustration" width="260" height="178" loading="lazy" decoding="async" />
         <button id="btn-empty-new-raffle" type="button" class="btn btn-primary">Crear mi primera rifa</button>
       </div>
     </section>
@@ -160,7 +157,7 @@
     <section id="workspace-view" class="container hidden">
       <div class="workspace-header">
         <div>
-          <h2 id="workspace-raffle-title">Rifa sin título</h2>
+          <h2 id="workspace-raffle-title">Borrador sin título</h2>
           <p id="workspace-raffle-subtitle" class="muted"></p>
         </div>
       </div>
@@ -182,6 +179,8 @@
           </a>
         </div>
       </div>
+
+      <!-- Aviso de borrador antes del primer guardado -->
       <div id="draft-link-notice" class="draft-link-notice card hidden">
         <span class="small">🔒 <strong>Borrador:</strong> guarda el nombre, premio y tu WhatsApp real para activar el enlace público de reservas.</span>
       </div>
@@ -194,7 +193,7 @@
 
       <!-- PESTAÑA 1: DISEÑO E IDENTIDAD -->
       <div id="tab-design" class="tab-panel active">
-               <form id="raffle-form" class="design-grid" novalidate>
+        <form id="raffle-form" class="design-grid" novalidate>
           <div class="card stack-md">
             <div class="row-between">
               <h3>Datos del sorteo</h3>
@@ -221,7 +220,7 @@
             <div class="two-cols">
               <div class="field">
                 <label for="input-ticket-price">Valor boleta ($)</label>
-                <input id="input-ticket-price" type="number" min="0" step="100" placeholder="10000" required />
+                <input id="input-ticket-price" type="number" inputmode="numeric" min="0" step="100" placeholder="10000" required />
               </div>
               <div class="field">
                 <label for="input-draw-date">Fecha del sorteo</label>
@@ -272,28 +271,30 @@
             <summary class="advanced-design-summary">
               <div>
                 <strong>🎨 Personalizar afiche (opcional)</strong>
-                <span class="small muted">Logo, foto del premio, colores, emoji o plantilla de Canva</span>
+                <span class="small muted">Logo, foto del premio, colores, ícono o diseño de Canva</span>
               </div>
               <span class="advanced-chevron" aria-hidden="true">▾</span>
             </summary>
-<div class="mode-switcher" role="radiogroup" aria-label="Modo de diseño de plantilla">
-  <button type="button" class="mode-option active" data-design-mode="ai-studio">
-    <strong>✨ Estilo automático Rifamatic</strong>
-    <span class="small">Fondo, colores y afiche listos al instante</span>
-  </button>
-  <button type="button" class="mode-option" data-design-mode="canva-custom">
-    <strong>🎨 Usar mi propio diseño de Canva</strong>
-    <span class="small">Sube tu imagen y ubicamos la tabla de números</span>
-  </button>
-</div>
 
+            <div class="stack-md" style="margin-top: 1rem;">
+              <div class="mode-switcher" role="radiogroup" aria-label="Modo de diseño de plantilla">
+                <button type="button" class="mode-option active" data-design-mode="ai-studio">
+                  <strong>✨ Estilo automático Rifamatic</strong>
+                  <span class="small">Fondo, colores y afiche listos al instante</span>
+                </button>
+                <button type="button" class="mode-option" data-design-mode="canva-custom">
+                  <strong>🎨 Usar mi propio diseño de Canva</strong>
+                  <span class="small">Sube tu imagen y ubicamos la tabla de números</span>
+                </button>
+              </div>
 
               <div id="ai-studio-fields" class="stack-md">
                 <div class="upload-box">
                   <div class="upload-meta">
-                    <label for="input-logo-file"><strong>Logotipo del organizador</strong></label>
-                    <p id="logo-status-hint" class="muted small">Al subir un logo con fondo sólido se recorta automáticamente al instante.</p>
-                    <input id="input-logo-file" type="file" accept="image/png,image/jpeg,image/webp" />
+                    <strong>Logotipo del organizador</strong>
+                    <p id="logo-status-hint" class="muted small">Si tu logo tiene fondo sólido, lo limpiamos automáticamente.</p>
+                    <label for="input-logo-file" class="btn btn-outline btn-sm file-upload-btn">📤 Subir logotipo</label>
+                    <input id="input-logo-file" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" />
                     <div class="row-actions">
                       <button id="btn-logo-ai-fallback" type="button" class="btn btn-outline btn-sm hidden">✨ Probar recorte IA</button>
                       <button id="btn-logo-restore" type="button" class="btn btn-ghost btn-sm hidden">↩️ Restaurar original</button>
@@ -304,15 +305,16 @@
                     </div>
                   </div>
                   <div class="checkerboard-box">
-                    <img id="logo-preview" class="thumb-preview hidden" alt="Vista previa logotipo" />
+                    <img id="logo-preview" class="thumb-preview hidden" alt="Vista previa logotipo" decoding="async" />
                   </div>
                 </div>
 
                 <div class="upload-box">
                   <div class="upload-meta">
-                    <label for="input-prize-file"><strong>Foto del premio</strong></label>
-                    <p class="muted small">Sube una foto y quita el fondo gratis directo en tu navegador.</p>
-                    <input id="input-prize-file" type="file" accept="image/png,image/jpeg,image/webp" />
+                    <strong>Foto del premio</strong>
+                    <p class="muted small">Sube una foto y quítale el fondo gratis desde tu celular.</p>
+                    <label for="input-prize-file" class="btn btn-outline btn-sm file-upload-btn">📤 Subir foto del premio</label>
+                    <input id="input-prize-file" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" />
                     <div class="row-actions">
                       <button id="btn-remove-bg" type="button" class="btn btn-accent btn-sm" disabled>✨ Quitar fondo con IA</button>
                     </div>
@@ -322,23 +324,23 @@
                     </div>
                   </div>
                   <div class="checkerboard-box">
-                    <img id="prize-preview" class="thumb-preview hidden" alt="Vista previa premio" />
+                    <img id="prize-preview" class="thumb-preview hidden" alt="Vista previa premio" decoding="async" />
                   </div>
                 </div>
 
                 <label class="checkbox-row">
                   <input id="input-prize-sticker" type="checkbox" checked />
-                  <span><strong>Contorno blanco tipo sticker</strong> alrededor de la foto del premio recortada</span>
+                  <span><strong>Borde blanco tipo calcomanía</strong> alrededor de la foto del premio</span>
                 </label>
 
                 <div class="field">
-                  <label for="input-bg-style">Atmósfera gráfica del fondo</label>
+                  <label for="input-bg-style">Estilo de fondo</label>
                   <select id="input-bg-style">
-                    <option value="spotlight-bokeh" selected>Luz de estudio + Bokeh y destellos</option>
-                    <option value="sunburst-festivo">Rayos festivos + Confeti geométrico</option>
-                    <option value="editorial-clean">Editorial limpio + Trazos Illustrator</option>
-                    <option value="confetti-dots">Trama halftone + Acentos circulares</option>
-                    <option value="solid-minimal">Minimalista con viñeta suave</option>
+                    <option value="spotlight-bokeh" selected>Fondo brillante con destellos</option>
+                    <option value="sunburst-festivo">Rayos festivos y confeti</option>
+                    <option value="editorial-clean">Limpio y elegante</option>
+                    <option value="confetti-dots">Puntos decorativos</option>
+                    <option value="solid-minimal">Sencillo sin adornos</option>
                   </select>
                 </div>
               </div>
@@ -346,11 +348,12 @@
               <div id="canva-custom-fields" class="canva-panel stack-md hidden">
                 <div class="upload-box">
                   <div class="upload-meta">
-                    <label for="input-canva-bg-file"><strong>Tu diseño base de Canva (cualquier formato)</strong></label>
-                    <p class="muted small">Al subir tu diseño, la IA detecta automáticamente la grilla y los 3 colores del marco.</p>
-                    <input id="input-canva-bg-file" type="file" accept="image/png,image/jpeg,image/webp" />
+                    <strong>Tu diseño de Canva (cualquier formato)</strong>
+                    <p class="muted small">Sube tu imagen y ubicaremos automáticamente la tabla de números.</p>
+                    <label for="input-canva-bg-file" class="btn btn-outline btn-sm file-upload-btn">📤 Subir diseño de Canva</label>
+                    <input id="input-canva-bg-file" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" />
                     <div class="row-actions">
-                      <button id="btn-redetect-canva-grid" type="button" class="btn btn-accent btn-sm">🔍 Re-detectar grilla con IA</button>
+                      <button id="btn-redetect-canva-grid" type="button" class="btn btn-accent btn-sm">🔍 Re-ubicar tabla</button>
                       <button id="btn-go-posts-preview" type="button" class="btn btn-outline btn-sm">👀 Ver en Posts PNG</button>
                     </div>
                   </div>
@@ -362,16 +365,16 @@
 
                 <label class="checkbox-row">
                   <input id="input-canva-transparent-free" type="checkbox" />
-                  <span><strong>Mi imagen de Canva ya tiene los números del 00 al 99 dibujados</strong> (solo estampa tachado sobre vendidos)</span>
+                  <span><strong>Mi diseño ya trae los números 00 al 99 dibujados</strong> (solo marcar vendidos encima)</span>
                 </label>
 
                 <details id="canva-manual-details" class="canva-details">
-                  <summary>⚙️ Ajuste fino manual de la grilla</summary>
+                  <summary>⚙️ Ajustar posición de la tabla manualmente</summary>
                   <div class="canva-calibrator-grid">
                     <div class="stack-sm">
                       <div class="row-between">
                         <span id="canva-dim-label" class="small muted">Coordenadas sobre 1080×1920 px</span>
-                        <button id="btn-reset-grid-rect" type="button" class="btn btn-ghost btn-sm">Restablecer grilla</button>
+                        <button id="btn-reset-grid-rect" type="button" class="btn btn-ghost btn-sm">Restablecer tabla</button>
                       </div>
                       <label class="slider-field">
                         <div class="row-between small"><span>Posición X</span><strong id="val-rect-x">40 px</strong></div>
@@ -391,7 +394,7 @@
                       </label>
                     </div>
                     <div class="canva-mini-wrap">
-                      <canvas id="canva-mini-preview" width="216" height="384" aria-label="Calibración de recuadro Canva"></canvas>
+                      <canvas id="canva-mini-preview" width="216" height="384" aria-label="Vista previa de ubicación de tabla"></canvas>
                     </div>
                   </div>
                 </details>
@@ -399,7 +402,7 @@
 
               <div class="two-cols">
                 <div class="field">
-                  <label for="input-font-preset">Tipografía según el evento</label>
+                  <label for="input-font-preset">Estilo de letra</label>
                   <select id="input-font-preset">
                     <option value="moderno" selected>Emprendimiento / Moderno</option>
                     <option value="festivo">Navidad / Celebración</option>
@@ -409,22 +412,22 @@
                   </select>
                 </div>
                 <div class="field">
-                  <label for="input-mark-mode">Estilo de tachado en post</label>
+                  <label for="input-mark-mode">Cómo marcar números vendidos</label>
                   <select id="input-mark-mode">
-                    <option value="emoji" selected>Emoji uniforme (Twemoji)</option>
-                    <option value="logo-stamp">Sello con mi logotipo PNG</option>
-                    <option value="tint-fill">Relleno de color semitransparente</option>
+                    <option value="emoji" selected>Ícono / Emoji</option>
+                    <option value="logo-stamp">Sello con mi logotipo</option>
+                    <option value="tint-fill">Sombreado de color</option>
                   </select>
                 </div>
               </div>
 
               <div class="field">
-                <label for="input-cover-emoji">Emoji para cubrir números vendidos</label>
+                <label for="input-cover-emoji">Ícono para números vendidos</label>
                 <div class="emoji-row">
-                  <input id="input-cover-emoji" type="text" value="🎟️" class="emoji-input" autocomplete="off" aria-label="Escribe o selecciona cualquier emoji" />
-                  <button id="btn-open-emoji-picker" type="button" class="btn btn-outline btn-sm">😀 Elegir emoji</button>
+                  <input id="input-cover-emoji" type="text" value="🎟️" class="emoji-input" autocomplete="off" aria-label="Escribe o selecciona un ícono" />
+                  <button id="btn-open-emoji-picker" type="button" class="btn btn-outline btn-sm">😀 Elegir ícono</button>
                 </div>
-                <div class="emoji-chips" aria-label="Emojis favoritos rápidos">
+                <div class="emoji-chips" aria-label="Íconos rápidos">
                   <button type="button" class="emoji-chip" data-emoji="🎟️">🎟️</button>
                   <button type="button" class="emoji-chip" data-emoji="🎅">🎅</button>
                   <button type="button" class="emoji-chip" data-emoji="⭐">⭐</button>
@@ -438,8 +441,8 @@
 
               <div class="field">
                 <div class="row-between palette-header-actions">
-                  <label>Paleta de 3 colores (contraste automático)</label>
-                  <button id="btn-extract-colors" type="button" class="btn btn-accent btn-sm">🎨 Re-extraer (Logo + Premio)</button>
+                  <label>Colores de tu afiche</label>
+                  <button id="btn-extract-colors" type="button" class="btn btn-accent btn-sm">🎨 Tomar colores del logo/premio</button>
                 </div>
                 <div class="palette-grid-3">
                   <label class="color-item"><span>Fondo</span><input id="color-bg" type="color" value="#E2C530" /></label>
@@ -450,10 +453,9 @@
             </div>
           </details>
         </form>
-
       </div>
 
-            <!-- PESTAÑA 2: PANEL DE BOLETAS Y PAGOS -->
+      <!-- PESTAÑA 2: PANEL DE BOLETAS Y PAGOS -->
       <div id="tab-tickets" class="tab-panel hidden">
         <div class="metrics-grid">
           <div class="metric-card">
@@ -492,7 +494,7 @@
             <button id="btn-open-pending-buyers" type="button" class="btn btn-primary btn-sm">
               💸 Apartadas por cobrar
             </button>
-            <input id="ticket-search" type="search" class="search-input" placeholder="Buscar número o comprador..." />
+            <input id="ticket-search" type="search" autocomplete="off" class="search-input" placeholder="Buscar número o comprador..." />
           </div>
         </div>
 
@@ -515,12 +517,13 @@
         </div>
       </div>
 
-
-        <!-- PESTAÑA 3: GENERADOR DE POSTS CANVAS -->
+      <!-- PESTAÑA 3: GENERADOR DE POSTS CANVAS -->
       <div id="tab-posts" class="tab-panel hidden">
         <div class="posts-layout">
           <div class="posts-preview-col stack-md">
-            <div class="post-mode-strip" role="tablist" aria-label="Tipo de pieza gráfica">
+            <p class="small muted" style="margin: 0;">Ideal para Estados de WhatsApp, Historias y grupos.</p>
+
+            <div class="post-mode-strip" role="tablist" aria-label="Tipo de imagen">
               <button type="button" class="post-mode-btn active" data-mode="sales">🛍️ Venta</button>
               <button type="button" class="post-mode-btn" data-mode="collection">⏰ Cobro</button>
               <button type="button" class="post-mode-btn" data-mode="winner">🏆 Ganador</button>
@@ -551,14 +554,7 @@
         </div>
       </div>
 
-
-          <div class="canvas-stage card">
-            <canvas id="post-canvas" width="1080" height="1920" aria-label="Vista previa del post generado"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <!-- Acciones de la rifa al final del panel, antes de Invítame un café -->
+      <!-- Acciones de administración al final de la rifa, antes de Invítame un café -->
       <div class="card row-between" style="margin-top: 1.5rem; flex-wrap: wrap;">
         <span class="muted small">Administración de esta rifa</span>
         <div class="workspace-header-actions">
@@ -569,8 +565,8 @@
       </div>
     </section>
 
-    <!-- Barra discreta de apoyo al pie del panel -->
-    <section class="container admin-support-wrap">
+    <!-- Barra discreta de apoyo al pie del panel (oculta hasta tener 1+ rifas) -->
+    <section id="admin-support-section" class="container admin-support-wrap hidden">
       <div class="admin-support-bar">
         <div class="admin-support-copy">
           <strong>¿Rifamatic te está ahorrando tiempo?</strong>
@@ -583,7 +579,7 @@
     </section>
   </div>
 
-  <!-- FIRMA DEL DESARROLLADOR (Visible en login y app privada) -->
+  <!-- FIRMA DEL DESARROLLADOR -->
   <footer class="site-footer">
     Desarrollado por
     <a href="https://niko-freelance.vercel.app/" target="_blank" rel="noopener noreferrer">
@@ -592,7 +588,6 @@
   </footer>
 
   <!-- MODAL PARA EDITAR UNA O VARIAS BOLETAS -->
-    <!-- MODAL PARA EDITAR UNA O VARIAS BOLETAS -->
   <div id="ticket-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-ticket-title">
     <div class="modal-card">
       <div class="row-between">
@@ -633,25 +628,24 @@
     </div>
   </div>
 
-
   <!-- MODAL CATÁLOGO COMPLETO DE EMOJIS -->
   <div id="emoji-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="emoji-modal-title">
     <div class="modal-card emoji-modal-card stack-sm">
       <div class="row-between">
-        <h3 id="emoji-modal-title" style="margin: 0;">Elige un emoji</h3>
+        <h3 id="emoji-modal-title" style="margin: 0;">Elige un ícono</h3>
         <button id="btn-close-emoji-modal" type="button" class="btn btn-ghost btn-sm" aria-label="Cerrar">✕</button>
       </div>
       <div id="emoji-picker-host" class="emoji-picker-host">
-        <p class="small muted">Cargando catálogo de emojis...</p>
+        <p class="small muted">Cargando catálogo de íconos...</p>
       </div>
     </div>
   </div>
 
-  <!-- MODAL PENDIENTES POR COBRAR (AGRUPADO POR COMPRADOR) -->
+  <!-- MODAL APARTADAS POR COBRAR (AGRUPADO POR COMPRADOR) -->
   <div id="pending-buyers-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pending-modal-title">
     <div class="modal-card stack-md">
       <div class="row-between">
-        <h3 id="pending-modal-title" style="margin:0;">💸 Pendientes por cobrar</h3>
+        <h3 id="pending-modal-title" style="margin:0;">💸 Apartadas por cobrar</h3>
         <button id="btn-close-pending-modal" type="button" class="btn btn-ghost btn-sm" aria-label="Cerrar">✕</button>
       </div>
       <p id="pending-buyers-total" class="small muted" style="margin:0;"></p>
@@ -678,14 +672,14 @@
     </div>
   </div>
 
-  <!-- Modal Invítame un café -->
+  <!-- MODAL INVÍTAME UN CAFÉ -->
   <div id="coffee-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="coffee-modal-title">
     <div class="modal-card coffee-modal-card stack-md">
       <button type="button" id="btn-close-coffee-x" class="coffee-close-x" aria-label="Cerrar">✕</button>
 
       <div class="coffee-hero">
         <div id="coffee-intro-lottie" class="coffee-lottie-box hidden" aria-hidden="true"></div>
-        <img id="coffee-logo-fallback" src="./assets/logo-vertical.svg" alt="Rifamatic" class="coffee-logo-fallback" />
+        <img id="coffee-logo-fallback" src="./assets/logo-vertical.svg" alt="Rifamatic" class="coffee-logo-fallback" loading="lazy" decoding="async" />
       </div>
 
       <div class="coffee-text">
@@ -726,7 +720,7 @@
     </div>
   </div>
 
-  <!-- Aviso flotante en momentos de satisfacción -->
+  <!-- AVISO FLOTANTE EN MOMENTOS DE SATISFACCIÓN -->
   <div id="coffee-nudge" class="coffee-nudge hidden" role="status" aria-live="polite">
     <div class="coffee-nudge-body">
       <strong id="coffee-nudge-title">¡Pieza lista para compartir!</strong>
@@ -738,7 +732,7 @@
     </div>
   </div>
 
-  <!-- Barra flotante de acción masiva (Selección múltiple) -->
+  <!-- BARRA FLOTANTE DE ACCIÓN MASIVA (SELECCIÓN MÚLTIPLE) -->
   <div id="multi-select-bar" class="sticky-action-bar hidden">
     <div class="sticky-action-inner">
       <div class="sticky-action-info">
@@ -751,7 +745,8 @@
       </div>
     </div>
   </div>
-  <!-- Barra sticky de guardado en Diseño -->
+
+  <!-- BARRA STICKY DE GUARDADO EN DISEÑO -->
   <div id="design-sticky-save-bar" class="sticky-action-bar hidden">
     <div class="sticky-action-inner">
       <div class="sticky-action-info">
