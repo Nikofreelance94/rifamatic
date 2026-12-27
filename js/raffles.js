@@ -1,5 +1,11 @@
-import { supabase, showToast, authFetch } from './supabaseClient.js';
-import { supabase, STORAGE_BUCKET, showToast, formatCurrency, formatDrawDate } from './supabaseClient.js';
+import {
+  supabase,
+  STORAGE_BUCKET,
+  showToast,
+  formatCurrency,
+  formatDrawDate,
+  authFetch
+} from './supabaseClient.js';
 import {
   removeImageBackground,
   hasBorderTransparency,
@@ -600,11 +606,13 @@ async function inviteCollaboratorByEmail(e) {
     try {
       const res = await authFetch('/api/invite-collaborator', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ raffleId, collaboratorEmail })
+        body: JSON.stringify({
+          raffleId: activeRaffle.id,
+          collaboratorEmail: email
+        })
       });
-      const info = await res.json();
-      emailed = Boolean(info?.emailed);
+      const info = await res.json().catch(() => ({}));
+      emailed = Boolean(res.ok && (info?.sent || info?.emailed));
     } catch { /* silencioso */ }
 
     inputCollabEmail.value = '';
@@ -706,7 +714,6 @@ export function resetRafflesState() {
 export async function loadUserRaffles(user) {
   currentUser = user;
 
-  // Lee la URL antes de mostrar el dashboard para recuperar la rifa/pestaña al recargar
   const params = new URLSearchParams(window.location.search);
   const savedRaffleId = params.get('raffle');
   const savedTab = params.get('tab');
@@ -747,7 +754,6 @@ function renderDashboard() {
   document.getElementById('admin-support-section')?.classList.toggle('hidden', !hasAnyRaffles);
 
   rafflesGrid.innerHTML = '';
-  // ... resto de tu función igual
 
   const filtered = rafflesList.filter((r) => {
     const finished = isRaffleFinished(r);
@@ -770,12 +776,13 @@ function renderDashboard() {
     const finished = isRaffleFinished(raffle);
     const displayTitle = raffle.title?.trim() || 'Borrador sin título';
     const displayPrize = raffle.prize_name?.trim() || 'Completa el premio y tu WhatsApp para activar el enlace.';
+    const safeEmoji = escapeHtml(raffle.cover_emoji || '🎟️');
 
     const card = document.createElement('article');
     card.className = 'raffle-card';
     card.innerHTML = `
       <div class="raffle-card-head">
-        <h3>${raffle.cover_emoji} ${escapeHtml(displayTitle)}</h3>
+        <h3>${safeEmoji} ${escapeHtml(displayTitle)}</h3>
         <span class="small muted">${paidCount}/${TOTAL_TICKETS} pagadas</span>
       </div>
       <div class="card-badges">
@@ -786,10 +793,10 @@ function renderDashboard() {
       <p class="muted small" style="margin:0;">${escapeHtml(displayPrize)}</p>
       <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
       <div class="row-between small">
-        <span>Recaudo: <strong>${formatCurrency(revenue)}</strong></span>
-        <span style="color:var(--primary);">Por cobrar: <strong>${formatCurrency(pendingMoney)}</strong></span>
+        <span>Recaudo: <strong>${escapeHtml(formatCurrency(revenue))}</strong></span>
+        <span style="color:var(--primary);">Por cobrar: <strong>${escapeHtml(formatCurrency(pendingMoney))}</strong></span>
       </div>
-      <div class="small muted">📅 ${formatDrawDate(raffle.draw_date)}</div>
+      <div class="small muted">📅 ${escapeHtml(formatDrawDate(raffle.draw_date))}</div>
     `;
     card.addEventListener('click', () => openRaffleWorkspace(raffle.id));
     rafflesGrid.appendChild(card);
@@ -929,7 +936,7 @@ async function openEmojiModal() {
 
   try {
     await Promise.race([
-      import('https://cdn.jsdelivr.net/npm/emoji-picker-element@1/+esm'),
+      import('https://cdn.jsdelivr.net/npm/emoji-picker-element@1.26.3/+esm'),
       new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4500))
     ]);
 
@@ -954,7 +961,10 @@ function renderFallbackEmojiGallery() {
   Object.entries(FALLBACK_EMOJI_CATALOG).forEach(([catName, emojis]) => {
     const section = document.createElement('div');
     section.className = 'fallback-emoji-cat';
-    section.innerHTML = `<h4>${catName}</h4>`;
+    const title = document.createElement('h4');
+    title.textContent = catName;
+    section.appendChild(title);
+
     const grid = document.createElement('div');
     grid.className = 'fallback-emoji-grid';
     emojis.forEach((emo) => {
@@ -991,30 +1001,51 @@ async function detectCanvaGridAndColors(source) {
 
     const data = await safeFetchJson('/api/ai-detect-grid', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageBase64: thumbBase64 })
+      body: JSON.stringify({
+        imageBase64: thumbBase64,
+        mimeType: 'image/jpeg',
+        width: currentCanvaWidth,
+        height: currentCanvaHeight
+      })
     });
 
+    let candidate = null;
     if (data?.found && Array.isArray(data.box_2d) && data.box_2d.length === 4) {
       const [ymin, xmin, ymax, xmax] = data.box_2d;
-      const candidate = {
+      candidate = {
         x: Math.round((xmin / 1000) * currentCanvaWidth),
         y: Math.round((ymin / 1000) * currentCanvaHeight),
         w: Math.round(((xmax - xmin) / 1000) * currentCanvaWidth),
         h: Math.round(((ymax - ymin) / 1000) * currentCanvaHeight)
       };
-      if (
-        candidate.w >= 260 &&
-        candidate.h >= 260 &&
-        candidate.x >= 0 &&
-        candidate.y >= 0 &&
-        candidate.x + candidate.w <= currentCanvaWidth &&
-        candidate.y + candidate.h <= currentCanvaHeight
-      ) {
-        detectedRect = candidate;
-        detectionOk = true;
-        applyGridRectToSliders(detectedRect);
-        if (inputCanvaTransparentFree) inputCanvaTransparentFree.checked = Boolean(data.has_numbers_drawn);
+    } else if (
+      Number.isFinite(Number(data?.x)) &&
+      Number.isFinite(Number(data?.y)) &&
+      Number.isFinite(Number(data?.w)) &&
+      Number.isFinite(Number(data?.h))
+    ) {
+      candidate = {
+        x: Math.round(Number(data.x)),
+        y: Math.round(Number(data.y)),
+        w: Math.round(Number(data.w)),
+        h: Math.round(Number(data.h))
+      };
+    }
+
+    if (
+      candidate &&
+      candidate.w >= 260 &&
+      candidate.h >= 260 &&
+      candidate.x >= 0 &&
+      candidate.y >= 0 &&
+      candidate.x + candidate.w <= currentCanvaWidth &&
+      candidate.y + candidate.h <= currentCanvaHeight
+    ) {
+      detectedRect = candidate;
+      detectionOk = true;
+      applyGridRectToSliders(detectedRect);
+      if (inputCanvaTransparentFree) {
+        inputCanvaTransparentFree.checked = Boolean(data?.has_numbers_drawn ?? data?.hasDrawnNumbers);
       }
     }
 
@@ -1234,11 +1265,11 @@ function updateCanvaMiniCalibrator() {
   );
 }
 
-async function safeFetchJson(url, options, maxRetries = 1) {
+async function safeFetchJson(url, options = {}, maxRetries = 1) {
   let lastError = null;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const res = await fetch(url, options);
+      const res = await authFetch(url, options);
       const rawText = await res.text();
       let parsed = {};
       try { parsed = JSON.parse(rawText); } catch { throw new Error(`HTTP ${res.status}`); }
@@ -1419,6 +1450,7 @@ function isRaffleDraft(r) {
   if (!r) return true;
   const phone = String(r.payment_info || '').replace(/\D/g, '');
   return (
+    Boolean(r.is_draft) ||
     Boolean(r.palette?.is_draft) ||
     !r.title?.trim() ||
     !r.prize_name?.trim() ||
@@ -1524,7 +1556,6 @@ function switchTab(tabName) {
     panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
   });
 
-  // Muestra la barra sticky de guardado solo en Diseño cuando hay cambios pendientes
   if (stickySaveBar) {
     const showSticky = tabName === 'design' && hasUnsavedDesignChanges && !isCollaboratorRole;
     stickySaveBar.classList.toggle('hidden', !showSticky);
@@ -1563,22 +1594,25 @@ async function generateWhatsappCopy() {
   try {
     const data = await safeFetchJson('/api/generate-copy', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         mode: activePostMode,
         title: liveRaffle.title,
         prize: liveRaffle.prize_name,
+        prizeName: liveRaffle.prize_name,
         price: formatCurrency(liveRaffle.ticket_price),
+        ticketPrice: liveRaffle.ticket_price,
         drawDate: formatDrawDate(liveRaffle.draw_date),
         lottery: liveRaffle.lottery_info,
+        lotteryInfo: liveRaffle.lottery_info,
         paymentInfo: contactPhone,
         availableCount,
         unpaidNumbers,
         winnerNumber: winnerDisplay,
-        winnerName: winnerTicket?.buyer_name || null
+        winnerName: winnerTicket?.buyer_name || null,
+        publicUrl: shareUrl
       })
     });
-    aiCopyOutput.value = data.copy;
+    aiCopyOutput.value = data.copy || data.text || '';
     showToast('Mensaje generado con Gemini.');
   } catch {
     if (activePostMode === 'collection') {
@@ -1595,8 +1629,12 @@ async function generateWhatsappCopy() {
   }
 }
 
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, (m) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+function escapeHtml(str = '') {
+  return String(str ?? '').replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
   }[m]));
 }
