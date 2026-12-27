@@ -21,23 +21,36 @@ export function showToast(message, type = 'success') {
   }, 3800);
 }
 
-export function formatCurrency(value) {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0
-  }).format(Number(value) || 0);
-}
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    flowType: 'pkce',
+    detectSessionInUrl: true,
+    persistSession: true,
+    autoRefreshToken: true
+  }
+});
 
-export function formatDrawDate(isoDate) {
-  if (!isoDate) return 'Sin fecha';
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return 'Sin fecha';
+/**
+ * Helper compartido para todas las llamadas autenticadas a /api/*
+ */
+export async function authFetch(url, options = {}) {
+  const { data: { session }, error } = await supabase.auth.getSession();
+  const token = session?.access_token;
 
-  return date.toLocaleDateString('es-CO', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC'
+  if (error || !token) {
+    throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
+  }
+
+  const headers = new Headers(options.headers || {});
+  headers.set('Authorization', `Bearer ${token}`);
+
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  return fetch(url, {
+    ...options,
+    headers
   });
 }
+
