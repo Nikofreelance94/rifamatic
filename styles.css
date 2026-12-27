@@ -1713,6 +1713,63 @@ body.has-sticky-bar .public-main {
   max-width: 420px;
   margin-left: auto;
 }
+/* ============================================================================
+ * BOTÓN OFICIAL DE GOOGLE (OAUTH 2.0) Y AVISO DE NAVEGADOR EMBEBIDO
+ * ========================================================================== */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.15rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.btn-google {
+  background: #FFFFFF;
+  color: #1F1F1F;
+  border: 1px solid #DADCE0;
+  font-family: var(--font-body);
+  font-weight: 600;
+  gap: 0.65rem;
+  padding: 0.72rem 1rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+.btn-google:hover:not(:disabled) {
+  background: #F8FAFC;
+}
+
+.btn-google:active:not(:disabled) {
+  background: #E2E8F0;
+}
+
+.google-icon {
+  flex-shrink: 0;
+  display: block;
+}
+
+.inapp-browser-warning {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: rgba(255, 183, 3, 0.12);
+  border: 1px solid rgba(255, 183, 3, 0.45);
+  color: #FDE68A;
+}
+
+.inapp-browser-warning p {
+  margin: 0;
+  line-height: 1.4;
+}
 
 /* Responsive Desktop */
 @media (min-width: 768px) {
