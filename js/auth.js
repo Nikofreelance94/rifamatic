@@ -1,4 +1,4 @@
-import { supabase, showToast } from './supabaseClient.js';
+import { supabase, showToast, authFetch } from './supabaseClient.js';
 import { initRafflesModule, loadUserRaffles, resetRafflesState } from './raffles.js';
 import * as branding from './branding.js';
 import { initSupportModule } from './support.js';
@@ -27,10 +27,6 @@ let appInitialized = false;
 let isBootstrapping = true;
 let activeUserId = null;
 
-/**
- * Detecta navegadores internos (Instagram, Facebook, TikTok, WebViews)
- * donde Google OAuth bloquea el acceso con "403 disallowed_useragent".
- */
 function isEmbeddedBrowser() {
   const ua = navigator.userAgent || navigator.vendor || '';
   return /FBAN|FBAV|Instagram|TikTok|BytedanceWebview|Musical_ly|Line\/|Snapchat|Twitter|LinkedInApp|; wv\)/i.test(ua);
@@ -58,6 +54,13 @@ function getFirstName(user) {
   return String(raw).trim().split(/\s+/)[0] || '';
 }
 
+function hasWelcomeEmailSent(user) {
+  return (
+    user?.app_metadata?.welcome_email_sent === true ||
+    user?.user_metadata?.welcome_email_sent === true
+  );
+}
+
 function showOAuthReturnToastIfPending(user) {
   let pending = false;
   try {
@@ -71,9 +74,8 @@ function showOAuthReturnToastIfPending(user) {
 
   const firstName = getFirstName(user);
   const namePart = firstName ? `, ${firstName}` : '';
-  const isFirstWelcome = user?.user_metadata?.welcome_email_sent !== true;
 
-  if (isFirstWelcome) {
+  if (!hasWelcomeEmailSent(user)) {
     showToast(`🎉 ¡Bienvenido a Rifamatic${namePart}! Tu cuenta con Google está lista.`);
   } else {
     showToast(`👋 ¡Hola de nuevo${namePart}! Sesión iniciada con Google.`);
@@ -82,23 +84,16 @@ function showOAuthReturnToastIfPending(user) {
 
 async function maybeSendWelcomeEmail(session) {
   const user = session?.user;
-  const token = session?.access_token;
-  if (!user?.id || !token) return;
-  if (user.user_metadata?.welcome_email_sent === true) return;
+  if (!user?.id || !session?.access_token) return;
+  if (hasWelcomeEmailSent(user)) return;
   if (welcomeEmailTriggeredFor.has(user.id)) return;
 
   welcomeEmailTriggeredFor.add(user.id);
 
   try {
-    const res = await fetch('/api/welcome-email', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    });
+    const res = await authFetch('/api/welcome-email', { method: 'POST' });
     const data = await res.json().catch(() => ({}));
     if (data?.sent) {
-      // Actualiza el caché local de sesión para reflejar welcome_email_sent: true
       await supabase.auth.refreshSession().catch(() => {});
     }
   } catch (err) {
@@ -107,8 +102,8 @@ async function maybeSendWelcomeEmail(session) {
 }
 
 /**
- * Lee posibles errores devueltos por Google/Supabase en la URL
- * y limpia parámetros/hash de OAuth sin tocar ?raffle= ni ?tab=.
+ * Lee posibles errores OAuth y limpia parámetros de callback y cualquier "#" residual
+ * (incluyendo "#" vacío) sin tocar ?raffle= ni ?tab=.
  */
 function inspectAndCleanOAuthUrl() {
   const url = new URL(window.location.href);
@@ -134,11 +129,15 @@ function inspectAndCleanOAuthUrl() {
   });
 
   if (
-    hashParams.has('access_token') ||
-    hashParams.has('refresh_token') ||
-    hashParams.has('error')
+    window.location.href.includes('#') &&
+    (
+      url.hash === '' ||
+      url.hash === '#' ||
+      hashParams.has('access_token') ||
+      hashParams.has('refresh_token') ||
+      hashParams.has('error')
+    )
   ) {
-    url.hash = '';
     dirty = true;
   }
 
@@ -147,7 +146,6 @@ function inspectAndCleanOAuthUrl() {
   }
 }
 
-// Aviso preventivo si el usuario abrió Rifamatic desde un navegador embebido
 if (isEmbeddedBrowser()) {
   inAppWarningEl?.classList.remove('hidden');
 }
@@ -285,6 +283,7 @@ async function bootstrapAuth() {
     const { data: { session }, error } = await supabase.auth.getSession();
     if (error) throw error;
     hasSession = Boolean(session?.user);
+    // Siempre después de getSession() para que PKCE pueda leer ?code= antes de limpiar la URL
     inspectAndCleanOAuthUrl();
     await Promise.all([handleSession(session), minSplash]);
   } catch (err) {
