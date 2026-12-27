@@ -1,18 +1,7 @@
-function escapeHtml(str = '') {
-  return String(str).replace(/[&<>"']/g, (m) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  }[m]));
-}
+import { requireAuth, updateUserAppMetadata, escapeHtml, enforceRateLimit } from './_lib/authGuard.js';
 
 function extractFirstName(user) {
-  const rawName =
-    user?.user_metadata?.full_name ||
-    user?.user_metadata?.name ||
-    '';
+  const rawName = user?.user_metadata?.full_name || user?.user_metadata?.name || '';
   const first = String(rawName).trim().split(/\s+/)[0] || '';
   return first.slice(0, 40);
 }
@@ -22,54 +11,39 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const authHeader = req.headers.authorization || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (!token) {
-    return res.status(401).json({ error: 'Token de sesión requerido.' });
+  const auth = await requireAuth(req, res);
+  if (!auth) return;
+  const { user } = auth;
+
+  if (!enforceRateLimit(req, res, { key: `welcome:${user.id}`, max: 5, windowMs: 60_000 })) {
+    return;
   }
 
-  const supabaseUrl = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-  const resendApiKey = process.env.RESEND_API_KEY || '';
-  const fromEmail =
-    process.env.RESEND_FROM_EMAIL ||
-    'Rifamatic <onboarding@resend.dev>';
+  // Fuente de verdad inmutable desde cliente: app_metadata
+  if (user.app_metadata?.welcome_email_sent === true) {
+    return res.status(200).json({ sent: false, reason: 'already_sent' });
+  }
 
-  if (!supabaseUrl || !supabaseKey) {
-    return res.status(500).json({ error: 'Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en Vercel.' });
+  // Migración silenciosa para cuentas a las que ya se les envió antes en user_metadata
+  if (user.user_metadata?.welcome_email_sent === true) {
+    await updateUserAppMetadata(user.id, user.app_metadata, {
+      welcome_email_sent: true,
+      welcome_email_sent_at: user.user_metadata?.welcome_email_sent_at || new Date().toISOString()
+    }).catch((err) => console.warn('Error migrando app_metadata:', err));
+    return res.status(200).json({ sent: false, reason: 'already_sent' });
+  }
+
+  const resendApiKey = process.env.RESEND_API_KEY || '';
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'Rifamatic <onboarding@resend.dev>';
+  const appUrl = (process.env.APP_URL || 'https://rifamatic.nikofreelance.app').replace(/\/+$/, '') + '/';
+
+  if (!resendApiKey) {
+    return res.status(200).json({ sent: false, reason: 'missing_resend_key' });
   }
 
   try {
-    // 1. Verifica el JWT directamente contra Supabase Auth
-    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      method: 'GET',
-      headers: {
-        apikey: supabaseKey,
-        Authorization: `Bearer ${token}`
-      }
-    });
-
-    if (!userRes.ok) {
-      return res.status(401).json({ error: 'Sesión inválida o expirada.' });
-    }
-
-    const user = await userRes.json();
-    if (!user?.id || !user?.email) {
-      return res.status(400).json({ error: 'Usuario sin correo válido.' });
-    }
-
-    // 2. Si ya se envió el correo de bienvenida a esta cuenta, no lo repite
-    if (user.user_metadata?.welcome_email_sent === true) {
-      return res.status(200).json({ sent: false, reason: 'already_sent' });
-    }
-
-    if (!resendApiKey) {
-      return res.status(200).json({ sent: false, reason: 'missing_resend_key' });
-    }
-
     const firstName = extractFirstName(user);
     const safeGreeting = firstName ? `¡Hola, ${escapeHtml(firstName)}!` : '¡Hola!';
-    const appUrl = 'https://rifamatic.nikofreelance.app/';
 
     const html = `
       <div style="background:#0F172A;padding:32px 16px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#F8FAFC;">
@@ -89,7 +63,7 @@ export default async function handler(req, res) {
               <li><strong>Posts listos para compartir:</strong> diseña tus piezas automáticas o sube tu propia plantilla de Canva.</li>
             </ul>
             <div style="text-align:center;margin:26px 0 12px;">
-              <a href="${appUrl}" style="display:inline-block;background:#FFB703;color:#0F172A;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px;font-size:15px;">
+              <a href="${escapeHtml(appUrl)}" style="display:inline-block;background:#FFB703;color:#0F172A;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px;font-size:15px;">
                 Ir a Mis Rifas
               </a>
             </div>
@@ -102,7 +76,6 @@ export default async function handler(req, res) {
       </div>
     `;
 
-    // 3. Envía el correo con Resend
     const emailRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -123,26 +96,10 @@ export default async function handler(req, res) {
       return res.status(502).json({ sent: false, error: 'No se pudo enviar el correo.' });
     }
 
-    // 4. Marca la bandera en user_metadata del usuario para no volver a enviarlo nunca
-    const updateRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      method: 'PUT',
-      headers: {
-        apikey: supabaseKey,
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        data: {
-          welcome_email_sent: true,
-          welcome_email_sent_at: new Date().toISOString()
-        }
-      })
+    await updateUserAppMetadata(user.id, user.app_metadata, {
+      welcome_email_sent: true,
+      welcome_email_sent_at: new Date().toISOString()
     });
-
-    if (!updateRes.ok) {
-      const updateErr = await updateRes.text().catch(() => '');
-      console.warn('Correo enviado, pero falló guardar welcome_email_sent:', updateRes.status, updateErr);
-    }
 
     return res.status(200).json({ sent: true });
   } catch (err) {
