@@ -101,6 +101,25 @@
           Entrar al panel
         </button>
       </form>
+      <div class="auth-divider" role="separator" aria-label="o continúa con">
+        <span>o continúa con</span>
+      </div>
+
+      <button id="btn-google-auth" type="button" class="btn btn-google btn-full">
+        <svg class="google-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45c-.28 1.48-1.12 2.74-2.38 3.58v2.98h3.85c2.25-2.07 3.57-5.12 3.57-8.59z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.85-2.98c-1.07.72-2.44 1.14-4.08 1.14-3.14 0-5.8-2.12-6.75-4.97H1.27v3.08C3.24 21.28 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.25 14.28A7.18 7.18 0 0 1 4.87 12c0-.79.14-1.56.38-2.28V6.64H1.27A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.27 5.36l3.98-3.08z"/>
+          <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.24 2.72 1.27 6.64l3.98 3.08c.95-2.85 3.61-4.97 6.75-4.97z"/>
+        </svg>
+        <span id="btn-google-auth-text">Continuar con Google</span>
+      </button>
+
+      <div id="inapp-browser-warning" class="inapp-browser-warning hidden" role="note">
+        <p class="small">
+          <strong>⚠️ Abriste Rifamatic desde una app interna</strong> (como Instagram, Facebook o TikTok). Google bloquea el acceso desde estos navegadores. Toca los tres puntos (⋮) y elige <strong>"Abrir en Chrome / Safari"</strong>, o entra con correo y contraseña.
+        </p>
+      </div>
 
       <p class="auth-switch">
         <span id="auth-toggle-text">¿Aún no tienes cuenta?</span>
