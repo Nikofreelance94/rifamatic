@@ -1,3 +1,4 @@
+import { supabase, showToast, authFetch } from './supabaseClient.js';
 import { supabase, STORAGE_BUCKET, showToast, formatCurrency, formatDrawDate } from './supabaseClient.js';
 import {
   removeImageBackground,
@@ -597,15 +598,10 @@ async function inviteCollaboratorByEmail(e) {
 
     let emailed = false;
     try {
-      const res = await fetch('/api/invite-collaborator', {
+      const res = await authFetch('/api/invite-collaborator', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          toEmail: email,
-          inviterEmail: currentUser.email,
-          raffleTitle: activeRaffle.title,
-          appUrl: window.location.origin
-        })
+        body: JSON.stringify({ raffleId, collaboratorEmail })
       });
       const info = await res.json();
       emailed = Boolean(info?.emailed);
