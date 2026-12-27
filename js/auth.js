@@ -19,6 +19,9 @@ const googleAuthBtn = document.getElementById('btn-google-auth');
 const googleAuthBtnText = document.getElementById('btn-google-auth-text');
 const inAppWarningEl = document.getElementById('inapp-browser-warning');
 
+const OAUTH_PENDING_KEY = 'rifamatic_oauth_pending';
+const welcomeEmailTriggeredFor = new Set();
+
 let isRegisterMode = false;
 let appInitialized = false;
 let isBootstrapping = true;
@@ -50,6 +53,59 @@ function translateAuthError(message = '') {
   return message || 'No se pudo completar el inicio de sesión.';
 }
 
+function getFirstName(user) {
+  const raw = user?.user_metadata?.full_name || user?.user_metadata?.name || '';
+  return String(raw).trim().split(/\s+/)[0] || '';
+}
+
+function showOAuthReturnToastIfPending(user) {
+  let pending = false;
+  try {
+    pending = sessionStorage.getItem(OAUTH_PENDING_KEY) === '1';
+    if (pending) sessionStorage.removeItem(OAUTH_PENDING_KEY);
+  } catch {
+    return;
+  }
+
+  if (!pending) return;
+
+  const firstName = getFirstName(user);
+  const namePart = firstName ? `, ${firstName}` : '';
+  const isFirstWelcome = user?.user_metadata?.welcome_email_sent !== true;
+
+  if (isFirstWelcome) {
+    showToast(`🎉 ¡Bienvenido a Rifamatic${namePart}! Tu cuenta con Google está lista.`);
+  } else {
+    showToast(`👋 ¡Hola de nuevo${namePart}! Sesión iniciada con Google.`);
+  }
+}
+
+async function maybeSendWelcomeEmail(session) {
+  const user = session?.user;
+  const token = session?.access_token;
+  if (!user?.id || !token) return;
+  if (user.user_metadata?.welcome_email_sent === true) return;
+  if (welcomeEmailTriggeredFor.has(user.id)) return;
+
+  welcomeEmailTriggeredFor.add(user.id);
+
+  try {
+    const res = await fetch('/api/welcome-email', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data?.sent) {
+      // Actualiza el caché local de sesión para reflejar welcome_email_sent: true
+      await supabase.auth.refreshSession().catch(() => {});
+    }
+  } catch (err) {
+    console.warn('No se pudo disparar correo de bienvenida:', err);
+  }
+}
+
 /**
  * Lee posibles errores devueltos por Google/Supabase en la URL
  * y limpia parámetros/hash de OAuth sin tocar ?raffle= ni ?tab=.
@@ -65,6 +121,7 @@ function inspectAndCleanOAuthUrl() {
     hashParams.get('error');
 
   if (oauthError) {
+    try { sessionStorage.removeItem(OAUTH_PENDING_KEY); } catch { /* noop */ }
     showToast(translateAuthError(oauthError), 'warn');
   }
 
@@ -154,6 +211,8 @@ googleAuthBtn?.addEventListener('click', async () => {
   if (googleAuthBtnText) googleAuthBtnText.textContent = 'Conectando con Google...';
 
   try {
+    try { sessionStorage.setItem(OAUTH_PENDING_KEY, '1'); } catch { /* noop */ }
+
     const redirectTo = `${window.location.origin}/`;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -166,6 +225,7 @@ googleAuthBtn?.addEventListener('click', async () => {
     });
     if (error) throw error;
   } catch (err) {
+    try { sessionStorage.removeItem(OAUTH_PENDING_KEY); } catch { /* noop */ }
     showToast(translateAuthError(err.message), 'error');
     googleAuthBtn.disabled = false;
     if (googleAuthBtnText) googleAuthBtnText.textContent = 'Continuar con Google';
@@ -192,6 +252,8 @@ async function handleSession(session) {
 
     if (activeUserId !== session.user.id) {
       activeUserId = session.user.id;
+      showOAuthReturnToastIfPending(session.user);
+      maybeSendWelcomeEmail(session);
       await loadUserRaffles(session.user);
     }
   } else {
