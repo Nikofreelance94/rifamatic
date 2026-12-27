@@ -1,4 +1,3 @@
-
 function escapeHtml(str = '') {
   return String(str).replace(/[&<>"']/g, (m) => ({
     '&': '&amp;',
@@ -40,13 +39,12 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en Vercel.' });
   }
 
-
   try {
     // 1. Verifica el JWT directamente contra Supabase Auth
     const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
       method: 'GET',
       headers: {
-        apikey: supabaseAnonKey,
+        apikey: supabaseKey,
         Authorization: `Bearer ${token}`
       }
     });
@@ -126,10 +124,10 @@ export default async function handler(req, res) {
     }
 
     // 4. Marca la bandera en user_metadata del usuario para no volver a enviarlo nunca
-    await fetch(`${supabaseUrl}/auth/v1/user`, {
+    const updateRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
       method: 'PUT',
       headers: {
-        apikey: supabaseAnonKey,
+        apikey: supabaseKey,
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json'
       },
@@ -140,6 +138,11 @@ export default async function handler(req, res) {
         }
       })
     });
+
+    if (!updateRes.ok) {
+      const updateErr = await updateRes.text().catch(() => '');
+      console.warn('Correo enviado, pero falló guardar welcome_email_sent:', updateRes.status, updateErr);
+    }
 
     return res.status(200).json({ sent: true });
   } catch (err) {
