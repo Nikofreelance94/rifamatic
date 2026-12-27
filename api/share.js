@@ -1,86 +1,88 @@
+import { getSupabaseConfig, isValidUuid, escapeHtml } from './_lib/authGuard.js';
+
 export default async function handler(req, res) {
-  const rawId = Array.isArray(req.query?.id) ? req.query[0] : req.query?.id;
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return res.status(405).send('Method not allowed');
+  }
+
+  const rawId = Array.isArray(req.query?.id) ? req.query.id[0] : req.query?.id;
   const raffleId = String(rawId || '').trim();
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raffleId);
 
-  const proto = req.headers['x-forwarded-proto'] || 'https';
-  const host = req.headers['x-forwarded-host'] || req.headers.host || 'rifamatic.vercel.app';
-  const origin = `${proto}://${host}`;
-  const targetUrl = isUuid ? `${origin}/reservar.html?id=${encodeURIComponent(raffleId)}` : `${origin}/`;
+  if (!isValidUuid(raffleId)) {
+    res.setHeader('Location', '/');
+    return res.status(302).end();
+  }
 
-  let title = 'Rifamatic — Aparta tus números en tiempo real';
-  let description = 'Consulta los números disponibles del 00 al 99 y aparta tus favoritos por WhatsApp.';
-  let imageUrl = '';
+  const appBase = (process.env.APP_URL || 'https://rifamatic.nikofreelance.app').replace(/\/+$/, '');
+  const relativeTarget = `/reservar.html?id=${encodeURIComponent(raffleId)}`;
+  const shareUrl = `${appBase}/api/share?id=${encodeURIComponent(raffleId)}`;
 
-  const supabaseUrl = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
-  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
+  let title = 'Rifamatic — Reserva tu número';
+  let description = 'Elige tus números disponibles del 00 al 99 y apártalos por WhatsApp.';
+  let ogImage = `${appBase}/assets/og-default.png`;
 
-  if (isUuid && supabaseUrl && supabaseAnonKey) {
-    try {
-      const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/get_public_raffle`, {
+  try {
+    const { url, serviceKey } = getSupabaseConfig();
+    if (url && serviceKey) {
+      const rpcRes = await fetch(`${url}/rest/v1/rpc/get_public_raffle`, {
         method: 'POST',
         headers: {
-          apikey: supabaseAnonKey,
-          Authorization: `Bearer ${supabaseAnonKey}`,
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ p_raffle_id: raffleId })
       });
 
       if (rpcRes.ok) {
-        const raffle = await rpcRes.json();
-        if (raffle && raffle.id) {
-          const occupied = Array.isArray(raffle.occupied_numbers) ? raffle.occupied_numbers.length : 0;
-          const available = Math.max(0, 100 - occupied);
-          const price = new Intl.NumberFormat('es-CO', {
-            style: 'currency',
-            currency: 'COP',
-            maximumFractionDigits: 0
-          }).format(Number(raffle.ticket_price) || 0);
-
-          title = `🎟️ ${raffle.title} — ${price} el número`;
-          description = `${raffle.prize_name || 'Participa hoy'}. ¡Quedan ${available} números disponibles! Elige y aparta por WhatsApp.`;
-          imageUrl = raffle.prize_image_url || raffle.logo_url || '';
+        const data = await rpcRes.json();
+        const raffle = data?.raffle || (Array.isArray(data) ? data[0] : data);
+        if (raffle?.title) {
+          title = `${String(raffle.title).slice(0, 80)} — Rifamatic`;
+          const priceStr = raffle.ticket_price
+            ? ` · Boleta $${Number(raffle.ticket_price).toLocaleString('es-CO')}`
+            : '';
+          const prizeStr = raffle.prize_name ? String(raffle.prize_name).slice(0, 120) : description;
+          description = `${prizeStr}${priceStr}`;
+          if (typeof raffle.prize_image_url === 'string' && /^https:\/\//i.test(raffle.prize_image_url)) {
+            ogImage = raffle.prize_image_url;
+          }
         }
       }
-    } catch {
-      // Mantiene metadatos por defecto si falla la consulta
     }
+  } catch (err) {
+    console.warn('No se pudo cargar metadata pública en /api/share:', err);
   }
 
-  const esc = (s) => String(s || '')
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  const safeTitle = escapeHtml(title);
+  const safeDesc = escapeHtml(description);
+  const safeImg = escapeHtml(ogImage);
+  const safeShareUrl = escapeHtml(shareUrl);
+  const safeTarget = escapeHtml(relativeTarget);
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
 
   return res.status(200).send(`<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>${esc(title)}</title>
-  <meta name="description" content="${esc(description)}" />
+  <title>${safeTitle}</title>
+  <meta name="description" content="${safeDesc}" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Rifamatic" />
-  <meta property="og:url" content="${esc(`${origin}/api/share?id=${raffleId}`)}" />
-  <meta property="og:title" content="${esc(title)}" />
-  <meta property="og:description" content="${esc(description)}" />
-  ${imageUrl ? `<meta property="og:image" content="${esc(imageUrl)}" />` : ''}
-  <meta name="twitter:card" content="${imageUrl ? 'summary_large_image' : 'summary'}" />
-  <meta name="twitter:title" content="${esc(title)}" />
-  <meta name="twitter:description" content="${esc(description)}" />
-  ${imageUrl ? `<meta name="twitter:image" content="${esc(imageUrl)}" />` : ''}
-  <meta http-equiv="refresh" content="0;url=${esc(targetUrl)}" />
+  <meta property="og:url" content="${safeShareUrl}" />
+  <meta property="og:title" content="${safeTitle}" />
+  <meta property="og:description" content="${safeDesc}" />
+  <meta property="og:image" content="${safeImg}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${safeTitle}" />
+  <meta name="twitter:description" content="${safeDesc}" />
+  <meta name="twitter:image" content="${safeImg}" />
+  <meta http-equiv="refresh" content="0;url=${safeTarget}" />
 </head>
-<body style="background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px;">
-  <div>
-    <p>Abriendo tablero de reserva...</p>
-    <p><a href="${esc(targetUrl)}" style="color:#f59e0b;">Continuar manualmente</a></p>
-  </div>
-  <script>window.location.replace(${JSON.stringify(targetUrl)});</script>
+<body style="background:#0F172A;color:#F8FAFC;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;">
+  <p>Abriendo tablero de la rifa... <a href="${safeTarget}" style="color:#FFB703;">Continuar aquí</a></p>
 </body>
 </html>`);
 }
