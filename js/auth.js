@@ -3,7 +3,6 @@ import { initRafflesModule, loadUserRaffles, resetRafflesState } from './raffles
 import * as branding from './branding.js';
 import { initSupportModule } from './support.js';
 
-
 const authView = document.getElementById('auth-view');
 const appView = document.getElementById('app-view');
 const authForm = document.getElementById('auth-form');
@@ -16,10 +15,85 @@ const toggleText = document.getElementById('auth-toggle-text');
 const userEmailBadge = document.getElementById('user-email-badge');
 const logoutBtn = document.getElementById('btn-logout');
 
+const googleAuthBtn = document.getElementById('btn-google-auth');
+const googleAuthBtnText = document.getElementById('btn-google-auth-text');
+const inAppWarningEl = document.getElementById('inapp-browser-warning');
+
 let isRegisterMode = false;
 let appInitialized = false;
 let isBootstrapping = true;
 let activeUserId = null;
+
+/**
+ * Detecta navegadores internos (Instagram, Facebook, TikTok, WebViews)
+ * donde Google OAuth bloquea el acceso con "403 disallowed_useragent".
+ */
+function isEmbeddedBrowser() {
+  const ua = navigator.userAgent || navigator.vendor || '';
+  return /FBAN|FBAV|Instagram|TikTok|BytedanceWebview|Musical_ly|Line\/|Snapchat|Twitter|LinkedInApp|; wv\)/i.test(ua);
+}
+
+function translateAuthError(message = '') {
+  const msg = String(message).toLowerCase();
+  if (msg.includes('access_denied') || msg.includes('cancel')) {
+    return 'Cancelaste el inicio de sesión con Google.';
+  }
+  if (msg.includes('invalid login credentials')) {
+    return 'Correo o contraseña incorrectos.';
+  }
+  if (msg.includes('email not confirmed')) {
+    return 'Debes confirmar tu correo antes de iniciar sesión.';
+  }
+  if (msg.includes('network') || msg.includes('failed to fetch')) {
+    return 'Sin conexión. Verifica tu internet e intenta de nuevo.';
+  }
+  return message || 'No se pudo completar el inicio de sesión.';
+}
+
+/**
+ * Lee posibles errores devueltos por Google/Supabase en la URL
+ * y limpia parámetros/hash de OAuth sin tocar ?raffle= ni ?tab=.
+ */
+function inspectAndCleanOAuthUrl() {
+  const url = new URL(window.location.href);
+  const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+
+  const oauthError =
+    url.searchParams.get('error_description') ||
+    url.searchParams.get('error') ||
+    hashParams.get('error_description') ||
+    hashParams.get('error');
+
+  if (oauthError) {
+    showToast(translateAuthError(oauthError), 'warn');
+  }
+
+  let dirty = false;
+  ['code', 'error', 'error_code', 'error_description', 'state'].forEach((param) => {
+    if (url.searchParams.has(param)) {
+      url.searchParams.delete(param);
+      dirty = true;
+    }
+  });
+
+  if (
+    hashParams.has('access_token') ||
+    hashParams.has('refresh_token') ||
+    hashParams.has('error')
+  ) {
+    url.hash = '';
+    dirty = true;
+  }
+
+  if (dirty) {
+    window.history.replaceState({}, '', url.pathname + url.search);
+  }
+}
+
+// Aviso preventivo si el usuario abrió Rifamatic desde un navegador embebido
+if (isEmbeddedBrowser()) {
+  inAppWarningEl?.classList.remove('hidden');
+}
 
 toggleBtn?.addEventListener('click', () => {
   isRegisterMode = !isRegisterMode;
@@ -60,12 +134,41 @@ authForm?.addEventListener('submit', async (e) => {
       showToast('Sesión iniciada correctamente.');
     }
   } catch (err) {
-    showToast(err.message || 'Error de autenticación.', 'error');
+    showToast(translateAuthError(err.message), 'error');
   } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
       submitBtn.textContent = isRegisterMode ? 'Registrarme gratis' : 'Entrar al panel';
     }
+  }
+});
+
+googleAuthBtn?.addEventListener('click', async () => {
+  if (isEmbeddedBrowser()) {
+    inAppWarningEl?.classList.remove('hidden');
+    showToast('Abre Rifamatic en Chrome o Safari para entrar con Google, o usa tu correo y contraseña.', 'warn');
+    return;
+  }
+
+  googleAuthBtn.disabled = true;
+  if (googleAuthBtnText) googleAuthBtnText.textContent = 'Conectando con Google...';
+
+  try {
+    const redirectTo = `${window.location.origin}/`;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        queryParams: {
+          prompt: 'select_account'
+        }
+      }
+    });
+    if (error) throw error;
+  } catch (err) {
+    showToast(translateAuthError(err.message), 'error');
+    googleAuthBtn.disabled = false;
+    if (googleAuthBtnText) googleAuthBtnText.textContent = 'Continuar con Google';
   }
 });
 
@@ -87,7 +190,6 @@ async function handleSession(session) {
       appInitialized = true;
     }
 
-    // Evita recargar el dashboard si ya estamos en la sesión de este mismo usuario
     if (activeUserId !== session.user.id) {
       activeUserId = session.user.id;
       await loadUserRaffles(session.user);
@@ -101,23 +203,34 @@ async function handleSession(session) {
 }
 
 async function bootstrapAuth() {
-  initSupportModule();
-
   branding.initAppBranding?.();
   branding.setGlobalLoader?.(true);
 
+  try {
+    initSupportModule();
+  } catch (err) {
+    console.error('Error iniciando módulo de apoyo:', err);
+  }
+
+  const safetyTimer = setTimeout(() => {
+    branding.setGlobalLoader?.(false);
+  }, 5000);
+
   let hasSession = false;
-  const minSplash = new Promise((resolve) => setTimeout(resolve, 1400));
+  const minSplash = new Promise((resolve) => setTimeout(resolve, 1200));
 
   try {
     const { data: { session }, error } = await supabase.auth.getSession();
     if (error) throw error;
     hasSession = Boolean(session?.user);
+    inspectAndCleanOAuthUrl();
     await Promise.all([handleSession(session), minSplash]);
   } catch (err) {
     console.error('Error verificando sesión:', err);
+    inspectAndCleanOAuthUrl();
     await Promise.all([handleSession(null), minSplash]);
   } finally {
+    clearTimeout(safetyTimer);
     isBootstrapping = false;
     branding.setGlobalLoader?.(false);
     if (!hasSession) {
@@ -129,6 +242,10 @@ async function bootstrapAuth() {
 supabase.auth.onAuthStateChange((event, session) => {
   if (isBootstrapping || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
     return;
+  }
+
+  if (event === 'SIGNED_IN') {
+    inspectAndCleanOAuthUrl();
   }
 
   handleSession(session)
