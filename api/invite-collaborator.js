@@ -48,9 +48,18 @@ export default async function handler(req, res) {
     const html = `
       <div style="background:#0F172A;padding:32px 16px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#F8FAFC;">
         <div style="max-width:520px;margin:0 auto;background:#1E293B;border:1px solid #334155;border-radius:16px;overflow:hidden;">
-          <div style="background:#003C38;padding:24px;text-align:center;border-bottom:3px solid #FFB703;">
-            <h1 style="margin:0;font-size:22px;color:#FFFFFF;">🎟️ Invitación de Colaborador</h1>
+                    <div style="background:#0F172A;padding:28px 24px 22px;text-align:center;border-bottom:3px solid #00D285;">
+            <img
+              src="https://rifamatic.nikofreelance.app/assets/isologo-email.gif"
+              alt="Rifamatic"
+              width="76"
+              height="76"
+              style="display:block;margin:0 auto 12px;border:0;outline:none;border-radius:14px;"
+            />
+            <h1 style="margin:0;font-size:21px;color:#FFFFFF;letter-spacing:0.6px;">Invitación de Colaborador</h1>
+            <p style="margin:6px 0 0;font-size:13px;color:#94A3B8;">Rifamatic · Tu taller digital de rifas</p>
           </div>
+
           <div style="padding:26px 24px;line-height:1.6;">
             <p style="margin:0 0 14px;font-size:15px;color:#E2E8F0;">
               <strong>${escapeHtml(user.email)}</strong> te ha invitado a colaborar en la rifa:
