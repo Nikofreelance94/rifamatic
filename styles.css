@@ -1771,6 +1771,21 @@ body.has-sticky-bar .public-main {
   line-height: 1.4;
 }
 
+.btn-install-pwa {
+  background: rgba(0, 210, 133, 0.14);
+  color: #00D285;
+  border: 1px solid rgba(0, 210, 133, 0.45);
+  padding: 0.42rem 0.72rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.btn-install-pwa:hover:not(:disabled) {
+  background: rgba(0, 210, 133, 0.24);
+}
+
 /* Responsive Desktop */
 @media (min-width: 768px) {
   .user-badge { display: inline; }
