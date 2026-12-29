@@ -9,7 +9,7 @@ function loadLottieSvg() {
 
   lottieLibPromise = new Promise((resolve) => {
     const script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_svg.min.js';
+    script.src = 'https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_light.min.js';
     script.async = true;
     script.onload = () => resolve(window.lottie || null);
     script.onerror = () => resolve(null);
