@@ -33,6 +33,16 @@ import {
 } from './templates.js';
 import { triggerCoffeeNudge } from './support.js';
 
+import {
+  renderPost,
+  renderCanvaCalibrationPreview,
+  downloadCanvasPNG,
+  canvasToPngFile,
+  computeCanvaCanvasSize,
+  getMinGridSize
+} from './canvasEngine.js';
+
+
 const TOTAL_TICKETS = 100;
 
 const FALLBACK_EMOJI_CATALOG = {
@@ -878,15 +888,13 @@ function applyRoleRestrictionsUI() {
  * ========================================================================== */
 
 function getNormalizedCanvaDimensions(naturalW, naturalH) {
-  const baseW = 1080;
-  const ratio = naturalH && naturalW ? naturalH / naturalW : 16 / 9;
-  const targetH = Math.max(540, Math.min(2400, Math.round((baseW * ratio) / 2) * 2));
-  return { width: baseW, height: targetH };
+  return computeCanvaCanvasSize({ naturalWidth: naturalW, naturalHeight: naturalH }, null);
 }
 
 function getCenteredDefaultGridRect(width = 1080, height = 1920) {
-  const size = Math.min(width - 80, height - 160, 1000);
-  const safeSize = Math.max(260, Math.round(size / 2) * 2);
+  const minGrid = getMinGridSize(width, height);
+  const size = Math.min(width * 0.88, height * 0.82, 1000);
+  const safeSize = Math.max(minGrid, Math.round(size / 2) * 2);
   return {
     x: Math.round((width - safeSize) / 2),
     y: Math.round((height - safeSize) / 2),
@@ -896,9 +904,10 @@ function getCenteredDefaultGridRect(width = 1080, height = 1920) {
 }
 
 function clampGridRectToCanvas(rect, width = currentCanvaWidth, height = currentCanvaHeight) {
+  const minGrid = getMinGridSize(width, height);
   const fallback = getCenteredDefaultGridRect(width, height);
-  const w = Math.max(260, Math.min(width, Number(rect?.w) || fallback.w));
-  const h = Math.max(260, Math.min(height, Number(rect?.h) || fallback.h));
+  const w = Math.max(minGrid, Math.min(width, Number(rect?.w) || fallback.w));
+  const h = Math.max(minGrid, Math.min(height, Number(rect?.h) || fallback.h));
   const x = Math.max(0, Math.min(width - w, Number(rect?.x) ?? fallback.x));
   const y = Math.max(0, Math.min(height - h, Number(rect?.y) ?? fallback.y));
   return {
@@ -911,21 +920,20 @@ function clampGridRectToCanvas(rect, width = currentCanvaWidth, height = current
 
 function syncCanvaCalibratorBounds(width = 1080, height = 1920) {
   const dimLabel = document.getElementById('canva-dim-label');
+  const minGrid = getMinGridSize(width, height);
 
   if (dimLabel) dimLabel.textContent = `Coordenadas sobre ${width}×${height} px`;
 
-  if (canvaMiniPreview) {
-    const miniW = 216;
-    const miniH = Math.round((miniW * height) / width);
-    canvaMiniPreview.width = miniW;
-    canvaMiniPreview.height = miniH;
-    canvaMiniPreview.style.aspectRatio = `${width} / ${height}`;
+  if (sliderRectX) sliderRectX.max = String(Math.max(0, width - minGrid));
+  if (sliderRectY) sliderRectY.max = String(Math.max(0, height - minGrid));
+  if (sliderRectW) {
+    sliderRectW.min = String(minGrid);
+    sliderRectW.max = String(width);
   }
-
-  if (sliderRectX) sliderRectX.max = String(Math.max(0, width - 260));
-  if (sliderRectY) sliderRectY.max = String(Math.max(0, height - 260));
-  if (sliderRectW) sliderRectW.max = String(width);
-  if (sliderRectH) sliderRectH.max = String(height);
+  if (sliderRectH) {
+    sliderRectH.min = String(minGrid);
+    sliderRectH.max = String(height);
+  }
 }
 
 async function openEmojiModal() {
