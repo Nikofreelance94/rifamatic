@@ -49,23 +49,49 @@ async function getQrGenerator() {
   return qrFactoryPromise;
 }
 
-function computeCanvaCanvasSize(img, palette) {
-  const W = 1080;
+export function computeCanvaCanvasSize(img, palette) {
   const natW = img?.naturalWidth || img?.width || Number(palette?.canva_width) || 1080;
   const natH = img?.naturalHeight || img?.height || Number(palette?.canva_height) || 1920;
-  const ratio = natW > 0 && natH > 0 ? natH / natW : 16 / 9;
-  const H = Math.max(540, Math.min(2400, Math.round((W * ratio) / 2) * 2));
-  return { width: W, height: H };
+  if (natW <= 0 || natH <= 0) return { width: 1080, height: 1920 };
+
+  const MAX_SIDE = 1920;
+  const MIN_BASE = 1080;
+  const longest = Math.max(natW, natH);
+  const shortest = Math.min(natW, natH);
+
+  let scale;
+  if (natW === natH) {
+    scale = 1080 / natW;
+  } else if (longest >= MAX_SIDE) {
+    scale = MAX_SIDE / longest;
+  } else if (shortest < MIN_BASE) {
+    scale = Math.min(MIN_BASE / shortest, MAX_SIDE / longest);
+  } else {
+    scale = 1;
+  }
+
+  const width = Math.max(320, Math.round((natW * scale) / 2) * 2);
+  const height = Math.max(320, Math.round((natH * scale) / 2) * 2);
+  return { width, height };
+}
+
+export function getMinGridSize(width, height) {
+  return Math.max(120, Math.round(Math.min(width, height) * 0.18));
 }
 
 function clampRectToBounds(rect, width, height) {
-  const defaultSize = Math.max(260, Math.round(Math.min(width - 80, height - 160, 1000) / 2) * 2);
-  const w = Math.max(260, Math.min(width, Number(rect?.w) || defaultSize));
-  const h = Math.max(260, Math.min(height, Number(rect?.h) || defaultSize));
+  const minGrid = getMinGridSize(width, height);
+  const defaultSize = Math.max(
+    minGrid,
+    Math.round(Math.min(width * 0.88, height * 0.82, 1000) / 2) * 2
+  );
+  const w = Math.max(minGrid, Math.min(width, Number(rect?.w) || defaultSize));
+  const h = Math.max(minGrid, Math.min(height, Number(rect?.h) || defaultSize));
   const x = Math.max(0, Math.min(width - w, Number(rect?.x) ?? Math.round((width - w) / 2)));
   const y = Math.max(0, Math.min(height - h, Number(rect?.y) ?? Math.round((height - h) / 2)));
   return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
 }
+
 
 export async function renderPost(mode, canvas, raffle, ticketsMap, options = {}) {
   const { template, palette, fontPreset } = resolveRaffleDesign(raffle);
@@ -338,24 +364,25 @@ ctx.restore();
   }
 }
 
-export async function renderCanvaCalibrationPreview(canvas, bgUrl, gridRect, transparentFree) {
+export async function renderCanvaCalibrationPreview(canvas, bgUrl, gridRect, transparentFree, fallbackDims = null) {
   if (!canvas) return;
   const img = await loadImageCORS(bgUrl);
 
-  const baseW = 1080;
-  let baseH = canvas.width > 0 ? Math.round((baseW * canvas.height) / canvas.width) : 1920;
+  const dims = computeCanvaCanvasSize(img, fallbackDims);
+  const baseW = dims.width;
+  const baseH = dims.height;
 
-  if (img) {
-    const dims = computeCanvaCanvasSize(img, null);
-    baseH = dims.height;
-    const miniW = 216;
-    const miniH = Math.round((miniW * baseH) / baseW);
-    if (canvas.width !== miniW || canvas.height !== miniH) {
-      canvas.width = miniW;
-      canvas.height = miniH;
-    }
-    canvas.style.aspectRatio = `${baseW} / ${baseH}`;
+  const maxPrevW = baseW >= baseH ? 280 : 220;
+  const maxPrevH = 360;
+  const prevScale = Math.min(maxPrevW / baseW, maxPrevH / baseH);
+  const miniW = Math.max(120, Math.round(baseW * prevScale));
+  const miniH = Math.max(90, Math.round(baseH * prevScale));
+
+  if (canvas.width !== miniW || canvas.height !== miniH) {
+    canvas.width = miniW;
+    canvas.height = miniH;
   }
+  canvas.style.aspectRatio = `${baseW} / ${baseH}`;
 
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
@@ -374,7 +401,7 @@ export async function renderCanvaCalibrationPreview(canvas, bgUrl, gridRect, tra
     ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Sube tu diseño de Canva', w / 2, h / 2);
+    ctx.fillText('Sube tu diseño base', w / 2, h / 2);
   }
 
   const r = clampRectToBounds(gridRect, baseW, baseH);
@@ -408,6 +435,7 @@ export async function renderCanvaCalibrationPreview(canvas, bgUrl, gridRect, tra
   ctx.strokeRect(rx, ry, rw, rh);
   ctx.restore();
 }
+
 
 export function downloadCanvasPNG(canvas, filename) {
   const link = document.createElement('a');
@@ -829,6 +857,72 @@ function renderPromoQrCore(ctx, safe, raffle, palette, fontPreset, qrFactory, qr
   const accentColor = palette.accent || '#10B981';
   const centerX = safe.x + safe.w / 2;
   const minSide = Math.min(safe.w, safe.h);
+    if (safe.w > safe.h * 1.35) {
+    ctx.save();
+    const qrBoxSize = Math.round(safe.h * 0.72);
+    const qrX = safe.x + Math.round(safe.w * 0.06);
+    const qrY = safe.y + Math.round((safe.h - qrBoxSize) / 2);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = Math.max(4, Math.round(minSide * 0.01));
+    roundRect(ctx, qrX - 12, qrY - 12, qrBoxSize + 24, qrBoxSize + 24, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    const targetUrl = qrUrl || `${window.location.origin}/reservar.html?id=${raffle.id}`;
+    if (qrFactory) {
+      try {
+        const qr = qrFactory(0, 'M');
+        qr.addData(targetUrl);
+        qr.make();
+        const count = qr.getModuleCount();
+        const moduleSize = qrBoxSize / count;
+        ctx.fillStyle = inkColor;
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) {
+              ctx.fillRect(qrX + c * moduleSize, qrY + r * moduleSize, Math.ceil(moduleSize), Math.ceil(moduleSize));
+            }
+          }
+        }
+      } catch {
+        drawQrFallbackText(ctx, qrX + qrBoxSize / 2, qrY + qrBoxSize / 2, inkColor, fontPreset);
+      }
+    }
+
+    const rightX = qrX + qrBoxSize + Math.round(safe.w * 0.06);
+    const rightW = Math.max(120, safe.x + safe.w - rightX - 16);
+    const rightCx = rightX + rightW / 2;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const pillH = Math.max(40, Math.round(safe.h * 0.16));
+    const pillY = safe.y + Math.round(safe.h * 0.16);
+    ctx.fillStyle = pillFill;
+    roundRect(ctx, rightX, pillY, rightW, pillH, pillH / 2);
+    ctx.fill();
+
+    const headSize = fitFontSize(ctx, 'ESCANEA Y APARTA TU NÚMERO', rightW - 28, Math.round(pillH * 0.44), 14, fontPreset.displayWeight, fontPreset.displayFamily);
+    ctx.font = `${fontPreset.displayWeight} ${headSize}px ${fontPreset.displayFamily}`;
+    ctx.fillStyle = pillText;
+    ctx.fillText('ESCANEA Y APARTA TU NÚMERO', rightCx, pillY + pillH / 2 + 1);
+
+    const ctaSize = fitFontSize(ctx, 'Disponibilidad en tiempo real (00 al 99)', rightW - 12, Math.round(safe.h * 0.085), 14, fontPreset.bodyWeight, fontPreset.bodyFamily);
+    ctx.font = `${fontPreset.bodyWeight} ${ctaSize}px ${fontPreset.bodyFamily}`;
+    ctx.fillStyle = inkColor;
+    ctx.fillText('Disponibilidad en tiempo real (00 al 99)', rightCx, safe.y + Math.round(safe.h * 0.56));
+
+    const subSize = fitFontSize(ctx, 'Apunta la cámara y reserva por WhatsApp', rightW - 12, Math.round(safe.h * 0.068), 12, fontPreset.bodyWeight, fontPreset.bodyFamily);
+    ctx.font = `${fontPreset.bodyWeight} ${subSize}px ${fontPreset.bodyFamily}`;
+    ctx.fillStyle = hexWithAlpha(inkColor, 0.72);
+    ctx.fillText('Apunta la cámara y reserva por WhatsApp', rightCx, safe.y + Math.round(safe.h * 0.72));
+
+    ctx.restore();
+    return;
+  }
+
 
   ctx.save();
   ctx.textAlign = 'center';
@@ -1021,6 +1115,64 @@ function renderWinnerCore(ctx, safe, raffle, palette, fontPreset, ticketsMap) {
   const winnerIdx = hasWinner ? Number(raffle.winner_number) : null;
   const winnerTicket = hasWinner ? ticketsMap.get(winnerIdx) : null;
   const winnerLabel = hasWinner ? `#${String(winnerIdx).padStart(2, '0')}` : '#--';
+
+    if (safe.w > safe.h * 1.35) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const outerR = Math.round(safe.h * 0.38);
+    const innerR = Math.round(outerR * 0.86);
+    const medalCx = safe.x + Math.round(safe.w * 0.24);
+    const medalCy = safe.y + Math.round(safe.h * 0.5);
+
+    ctx.beginPath();
+    ctx.arc(medalCx, medalCy, outerR, 0, Math.PI * 2);
+    ctx.fillStyle = accentColor;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(medalCx, medalCy, innerR, 0, Math.PI * 2);
+    ctx.fillStyle = pillFill;
+    ctx.fill();
+
+    const numSize = fitFontSize(ctx, winnerLabel, innerR * 1.55, Math.round(innerR * 0.82), 28, fontPreset.displayWeight, fontPreset.displayFamily);
+    ctx.font = `${fontPreset.displayWeight} ${numSize}px ${fontPreset.displayFamily}`;
+    ctx.fillStyle = barTextColor;
+    ctx.fillText(winnerLabel, medalCx, medalCy + 2);
+
+    const rightX = medalCx + outerR + Math.round(safe.w * 0.05);
+    const rightW = Math.max(120, safe.x + safe.w - rightX - 16);
+    const rightCx = rightX + rightW / 2;
+
+    const ribbonH = Math.max(40, Math.round(safe.h * 0.16));
+    const ribbonY = safe.y + Math.round(safe.h * 0.16);
+    ctx.fillStyle = pillFill;
+    roundRect(ctx, rightX, ribbonY, rightW, ribbonH, ribbonH / 2);
+    ctx.fill();
+
+    const ribbonSize = fitFontSize(ctx, '¡TENEMOS GANADOR!', rightW - 24, Math.round(ribbonH * 0.52), 16, fontPreset.displayWeight, fontPreset.displayFamily);
+    ctx.font = `${fontPreset.displayWeight} ${ribbonSize}px ${fontPreset.displayFamily}`;
+    ctx.fillStyle = barTextColor;
+    ctx.fillText('¡TENEMOS GANADOR!', rightCx, ribbonY + ribbonH / 2 + 1);
+
+    const buyerText = winnerTicket
+      ? winnerTicket.buyer_name
+      : hasWinner ? 'Número sin comprador registrado' : 'Asigna el ganador en Boletas';
+    const nameSize = fitFontSize(ctx, buyerText, rightW - 12, Math.round(safe.h * 0.14), 18, fontPreset.displayWeight, fontPreset.displayFamily);
+    ctx.font = `${fontPreset.displayWeight} ${nameSize}px ${fontPreset.displayFamily}`;
+    ctx.fillStyle = inkColor;
+    ctx.fillText(buyerText, rightCx, safe.y + Math.round(safe.h * 0.56));
+
+    const closingSize = fitFontSize(ctx, '¡Felicidades y gracias por participar!', rightW - 12, Math.round(safe.h * 0.07), 13, fontPreset.bodyWeight, fontPreset.bodyFamily);
+    ctx.font = `${fontPreset.bodyWeight} ${closingSize}px ${fontPreset.bodyFamily}`;
+    ctx.fillStyle = hexWithAlpha(inkColor, 0.8);
+    ctx.fillText('¡Felicidades y gracias por participar!', rightCx, safe.y + Math.round(safe.h * 0.78));
+
+    ctx.restore();
+    return;
+  }
+
 
   ctx.save();
   const confetti = [
