@@ -33,16 +33,6 @@ import {
 } from './templates.js';
 import { triggerCoffeeNudge } from './support.js';
 
-import {
-  renderPost,
-  renderCanvaCalibrationPreview,
-  downloadCanvasPNG,
-  canvasToPngFile,
-  computeCanvaCanvasSize,
-  getMinGridSize
-} from './canvasEngine.js';
-
-
 const TOTAL_TICKETS = 100;
 
 const FALLBACK_EMOJI_CATALOG = {
@@ -374,11 +364,16 @@ export function initRafflesModule() {
     }
   });
 
+  // Asegura aceptación de cualquier formato de imagen en el input de Canva
+  if (inputCanvaBgFile) {
+    inputCanvaBgFile.setAttribute('accept', 'image/*');
+  }
+
   inputCanvaBgFile?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const { blob, width, height } = await compressFileKeepingAspectRatio(file, 1080);
+      const { blob, width, height } = await compressFileKeepingAspectRatio(file);
       currentCanvaWidth = width;
       currentCanvaHeight = height;
 
@@ -386,16 +381,17 @@ export function initRafflesModule() {
       syncCanvaCalibratorBounds(width, height);
       applyGridRectToSliders(getCenteredDefaultGridRect(width, height));
       updateCanvaMiniCalibrator();
+      markDesignDirty();
       await detectCanvaGridAndColors(blob);
     } catch (err) {
-      showToast(`No se pudo procesar la imagen de Canva: ${err.message}`, 'error');
+      showToast(`No se pudo procesar la imagen: ${err.message}`, 'error');
     }
   });
 
   btnRedetectCanvaGrid?.addEventListener('click', async () => {
     const source = pendingCanvaBgBlob || activeRaffle?.palette?.custom_bg_url;
     if (!source) {
-      showToast('Primero sube tu imagen base de Canva.', 'warn');
+      showToast('Primero sube tu imagen base.', 'warn');
       return;
     }
     await detectCanvaGridAndColors(source);
@@ -454,7 +450,7 @@ export function initRafflesModule() {
 }
 
 /* ============================================================================
- * ESTADO DE GUARDADO STICKY Y PERSISTENCIA EN URL (FASE 16)
+ * ESTADO DE GUARDADO STICKY Y PERSISTENCIA EN URL
  * ========================================================================== */
 
 function markDesignDirty() {
@@ -482,7 +478,7 @@ function syncUrlState(raffleId = null, tabName = null) {
 }
 
 /* ============================================================================
- * ENLACE CON OPEN GRAPH, DUPLICAR RIFA Y COLABORADORES (FASE 15)
+ * ENLACE CON OPEN GRAPH, DUPLICAR RIFA Y COLABORADORES
  * ========================================================================== */
 
 function buildPublicShareUrl(raffleId) {
@@ -517,6 +513,7 @@ async function duplicateActiveRaffle() {
         total_numbers: TOTAL_TICKETS,
         cover_emoji: activeRaffle.cover_emoji,
         palette: activeRaffle.palette,
+        is_draft: Boolean(activeRaffle.is_draft || activeRaffle.palette?.is_draft),
         winner_number: null,
         reminder_sent: false
       })
@@ -830,6 +827,7 @@ async function createNewRaffle() {
       payment_info: '',
       total_numbers: TOTAL_TICKETS,
       cover_emoji: '🎟️',
+      is_draft: true,
       palette: { ...MASTER_PALETTE_DEFAULTS, is_draft: true, grid_rect: { ...DEFAULT_GRID_RECT } }
     })
     .select()
@@ -884,11 +882,38 @@ function applyRoleRestrictionsUI() {
 }
 
 /* ============================================================================
- * FLUJO DE DISEÑO, CANVA (DIMENSIONES DINÁMICAS), EMOJIS Y GUARDADO
+ * FLUJO DE DISEÑO, CANVA (CUALQUIER FORMATO Y PROPORCIÓN), EMOJIS Y GUARDADO
  * ========================================================================== */
 
 function getNormalizedCanvaDimensions(naturalW, naturalH) {
-  return computeCanvaCanvasSize({ naturalWidth: naturalW, naturalHeight: naturalH }, null);
+  const natW = Number(naturalW) || 1080;
+  const natH = Number(naturalH) || 1920;
+  if (natW <= 0 || natH <= 0) return { width: 1080, height: 1920 };
+
+  const MAX_SIDE = 1920;
+  const MIN_BASE = 1080;
+  const longest = Math.max(natW, natH);
+  const shortest = Math.min(natW, natH);
+
+  let scale;
+  if (natW === natH) {
+    scale = 1080 / natW;
+  } else if (longest >= MAX_SIDE) {
+    scale = MAX_SIDE / longest;
+  } else if (shortest < MIN_BASE) {
+    scale = Math.min(MIN_BASE / shortest, MAX_SIDE / longest);
+  } else {
+    scale = 1;
+  }
+
+  return {
+    width: Math.max(320, Math.round((natW * scale) / 2) * 2),
+    height: Math.max(320, Math.round((natH * scale) / 2) * 2)
+  };
+}
+
+function getMinGridSize(width = currentCanvaWidth, height = currentCanvaHeight) {
+  return Math.max(120, Math.round(Math.min(width, height) * 0.18));
 }
 
 function getCenteredDefaultGridRect(width = 1080, height = 1920) {
@@ -923,6 +948,15 @@ function syncCanvaCalibratorBounds(width = 1080, height = 1920) {
   const minGrid = getMinGridSize(width, height);
 
   if (dimLabel) dimLabel.textContent = `Coordenadas sobre ${width}×${height} px`;
+
+  if (canvaMiniPreview) {
+    const maxPrevW = width >= height ? 280 : 220;
+    const maxPrevH = 360;
+    const prevScale = Math.min(maxPrevW / width, maxPrevH / height);
+    canvaMiniPreview.width = Math.max(120, Math.round(width * prevScale));
+    canvaMiniPreview.height = Math.max(90, Math.round(height * prevScale));
+    canvaMiniPreview.style.aspectRatio = `${width} / ${height}`;
+  }
 
   if (sliderRectX) sliderRectX.max = String(Math.max(0, width - minGrid));
   if (sliderRectY) sliderRectY.max = String(Math.max(0, height - minGrid));
@@ -1040,10 +1074,11 @@ async function detectCanvaGridAndColors(source) {
       };
     }
 
+    const minGrid = getMinGridSize(currentCanvaWidth, currentCanvaHeight);
     if (
       candidate &&
-      candidate.w >= 260 &&
-      candidate.h >= 260 &&
+      candidate.w >= minGrid &&
+      candidate.h >= minGrid &&
       candidate.x >= 0 &&
       candidate.y >= 0 &&
       candidate.x + candidate.w <= currentCanvaWidth &&
@@ -1149,6 +1184,7 @@ async function saveActiveRaffle(e) {
       cover_emoji: extractLastGrapheme(inputCoverEmoji.value) || '🎟️',
       logo_url: logoUrl,
       prize_image_url: prizeImageUrl,
+      is_draft: false,
       palette: buildCurrentPaletteFromForm({ custom_bg_url: customBgUrl, is_draft: false })
     };
 
@@ -1269,7 +1305,8 @@ function updateCanvaMiniCalibrator() {
     canvaMiniPreview,
     bgUrl,
     getGridRectFromSliders(),
-    Boolean(inputCanvaTransparentFree?.checked)
+    Boolean(inputCanvaTransparentFree?.checked),
+    { canva_width: currentCanvaWidth, canva_height: currentCanvaHeight }
   );
 }
 
@@ -1339,29 +1376,51 @@ function loadImgElement(src, useCors) {
   });
 }
 
-async function compressFileKeepingAspectRatio(file, baseW = 1080) {
-  const url = URL.createObjectURL(file);
+async function compressFileKeepingAspectRatio(file) {
+  if (!file) throw new Error('Archivo de imagen vacío.');
+
+  let sourceImg = null;
+  let cleanupUrl = null;
+
   try {
-    const img = await loadImgElement(url, false);
-    if (!img) throw new Error('No se pudo leer la imagen.');
-    const srcW = img.naturalWidth || img.width || baseW;
-    const srcH = img.naturalHeight || img.height || 1920;
+    if (typeof createImageBitmap === 'function' && file.type !== 'image/svg+xml') {
+      try {
+        sourceImg = await createImageBitmap(file);
+      } catch {
+        sourceImg = null;
+      }
+    }
+
+    if (!sourceImg) {
+      cleanupUrl = URL.createObjectURL(file);
+      sourceImg = await loadImgElement(cleanupUrl, false);
+    }
+
+    if (!sourceImg) {
+      throw new Error('Tu navegador no pudo abrir este formato de imagen. Intenta guardarla como PNG o JPG.');
+    }
+
+    const srcW = sourceImg.naturalWidth || sourceImg.width || 1080;
+    const srcH = sourceImg.naturalHeight || sourceImg.height || 1920;
     const { width, height } = getNormalizedCanvaDimensions(srcW, srcH);
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, width, height);
+    ctx.drawImage(sourceImg, 0, 0, width, height);
+
+    if (typeof sourceImg.close === 'function') sourceImg.close();
 
     const webpBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.88));
-    const blob = webpBlob && webpBlob.type === 'image/webp'
-      ? webpBlob
-      : await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    if (webpBlob && webpBlob.type === 'image/webp') {
+      return { blob: webpBlob, width, height };
+    }
 
-    return { blob, width, height };
+    const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    return { blob: pngBlob, width, height };
   } finally {
-    URL.revokeObjectURL(url);
+    if (cleanupUrl) URL.revokeObjectURL(cleanupUrl);
   }
 }
 
