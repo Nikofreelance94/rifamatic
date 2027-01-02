@@ -51,7 +51,6 @@ function init() {
     return;
   }
 
-  // Carga el loader Lottie solo si existe el contenedor en reservar.html
   if (document.getElementById('public-loader-lottie')) {
     import('./branding.js')
       .then(({ mountLottie }) =>
@@ -84,6 +83,31 @@ function init() {
   loadPublicRaffle(false);
 }
 
+/**
+ * Normaliza la respuesta de get_public_raffle sin importar si viene plana
+ * o anidada en { raffle, tickets }.
+ */
+function normalizePublicPayload(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+
+  const raffle = raw.raffle && typeof raw.raffle === 'object'
+    ? { ...raw.raffle, ...raw }
+    : raw;
+
+  if (!raffle.id && !raffle.title) return null;
+
+  let occupied = [];
+  if (Array.isArray(raw.occupied_numbers)) {
+    occupied = raw.occupied_numbers.map(Number).filter(Number.isFinite);
+  } else if (Array.isArray(raw.tickets)) {
+    occupied = raw.tickets
+      .map((t) => Number(t?.ticket_number ?? t?.number))
+      .filter(Number.isFinite);
+  }
+
+  return { raffle, occupied };
+}
+
 async function loadPublicRaffle(isManualRefresh) {
   if (isManualRefresh && btnRefresh) {
     btnRefresh.disabled = true;
@@ -95,13 +119,14 @@ async function loadPublicRaffle(isManualRefresh) {
       p_raffle_id: raffleId
     });
 
-    if (error || !data) {
+    const normalized = !error ? normalizePublicPayload(data) : null;
+    if (!normalized) {
       showNotFound();
       return;
     }
 
-    publicRaffle = data;
-    occupiedSet = new Set(Array.isArray(data.occupied_numbers) ? data.occupied_numbers.map(Number) : []);
+    publicRaffle = normalized.raffle;
+    occupiedSet = new Set(normalized.occupied);
 
     let removedConflicts = 0;
     Array.from(selectedSet).forEach((num) => {
@@ -111,8 +136,8 @@ async function loadPublicRaffle(isManualRefresh) {
       }
     });
 
-    applyBrandTheme(data);
-    renderHeader(data);
+    applyBrandTheme(publicRaffle);
+    renderHeader(publicRaffle);
     renderBoard();
     updateReserveBar();
 
@@ -163,8 +188,9 @@ function applyBrandTheme(raffle) {
 }
 
 function renderHeader(r) {
-  document.title = `${r.title} — Reservar en Rifamatic`;
-  if (pubTitle) pubTitle.textContent = r.title || 'Rifa Virtual';
+  const safeTitle = r.title || 'Rifa Virtual';
+  document.title = `${safeTitle} — Reservar en Rifamatic`;
+  if (pubTitle) pubTitle.textContent = safeTitle;
   if (pubPrizeName) pubPrizeName.textContent = r.prize_name || '';
   if (pubPrice) pubPrice.textContent = formatCurrency(r.ticket_price);
   if (pubDate) pubDate.textContent = formatDrawDate(r.draw_date);
@@ -204,7 +230,7 @@ function renderHeader(r) {
 function renderBoard() {
   if (!pubGrid) return;
   pubGrid.innerHTML = '';
-  const emoji = publicRaffle?.cover_emoji || '🎟️';
+  const emoji = String(publicRaffle?.cover_emoji || '🎟️');
 
   for (let i = 0; i < TOTAL_TICKETS; i++) {
     const numStr = String(i).padStart(2, '0');
@@ -218,17 +244,34 @@ function renderBoard() {
     btn.disabled = isOccupied;
 
     if (isOccupied) {
-      btn.innerHTML = `
-        <span class="t-num">${numStr}</span>
-        <span class="t-buyer">${emoji} Ocupado</span>
-      `;
+      const numSpan = document.createElement('span');
+      numSpan.className = 't-num';
+      numSpan.textContent = numStr;
+
+      const buyerSpan = document.createElement('span');
+      buyerSpan.className = 't-buyer';
+      buyerSpan.textContent = `${emoji} Ocupado`;
+
+      btn.append(numSpan, buyerSpan);
       btn.setAttribute('aria-label', `Número ${numStr} ocupado`);
     } else {
-      btn.innerHTML = `
-        ${isSelected ? '<span class="t-check" aria-hidden="true">✓</span>' : ''}
-        <span class="t-num">${numStr}</span>
-        <span class="t-buyer">${isSelected ? 'Elegido' : 'Libre'}</span>
-      `;
+      if (isSelected) {
+        const checkSpan = document.createElement('span');
+        checkSpan.className = 't-check';
+        checkSpan.setAttribute('aria-hidden', 'true');
+        checkSpan.textContent = '✓';
+        btn.appendChild(checkSpan);
+      }
+
+      const numSpan = document.createElement('span');
+      numSpan.className = 't-num';
+      numSpan.textContent = numStr;
+
+      const buyerSpan = document.createElement('span');
+      buyerSpan.className = 't-buyer';
+      buyerSpan.textContent = isSelected ? 'Elegido' : 'Libre';
+
+      btn.append(numSpan, buyerSpan);
       btn.setAttribute('aria-pressed', String(isSelected));
       btn.addEventListener('click', () => {
         const wasSelected = selectedSet.has(i);
